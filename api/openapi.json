@@ -62,6 +62,17 @@
             "title": "Applied Amount",
             "type": "string"
           },
+          "applied_periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied Periods"
+          },
           "period": {
             "title": "Period",
             "type": "integer"
@@ -86,7 +97,8 @@
           "type",
           "amount",
           "periods",
-          "applied_amount"
+          "applied_amount",
+          "applied_periods"
         ],
         "title": "AmortizationOut",
         "type": "object"

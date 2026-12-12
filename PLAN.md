@@ -105,13 +105,13 @@ From the amortization table of a saved mortgage you can register an early amorti
 
 * **Capital**: you enter an amount. The term stays the same and the payment is recalculated over the remaining periods: `P' = periodic payment(new balance, r, remaining periods)`.
 * **Periods**: the payment stays the same and the term gets shorter. You enter either:
-  * an amount: the loan is repaid with the same payment, so it ends earlier (the last payment may be smaller), or
+  * an amount: it is rounded down to the amount that cuts the most whole periods it covers (the derived amount below for the largest such `N`), so a periods amortization always cuts whole periods, or
   * a number of periods `N` to cut (months for monthly payments, years for annual ones): the amount is derived as `balance − P · (1 − (1 + r)^−(m − N)) / r` (or `balance − P · (m − N)` if `r = 0`), where `m` is the number of remaining periods.
 
 Rules:
 
 * The amount must be > 0 and at most the outstanding balance after that period's payment. Repaying the whole balance cancels the loan.
-* `N` must be ≥ 1 and at most the remaining periods.
+* `N` must be ≥ 1 and at most the remaining periods. A periods amortization given as an amount must cover at least one period (the error gives the minimum amount).
 * An amortization can't fall on a period after the loan is already paid off, including when earlier amortizations shortened the term.
 * Editing the mortgage conditions (anything but the name, including the signing date) deletes its early amortizations, after a confirmation.
 * There is no early-repayment fee.
@@ -133,7 +133,7 @@ Single mortgage view:
 * Last payment month (only with a signing date).
 * Amortization table.
 
-The amortization table has the next columns: Year (monthly payments only), Period, Payment, Interest, Principal (amortization payment), Early amortization, Outstanding balance (living capital) and Amortized capital. Monthly schedules show one year per page.
+The amortization table has the next columns: Year (monthly payments only), Period, Payment, Interest, Principal (amortization payment), Early amortization, Outstanding balance (living capital) and Amortized capital. Monthly schedules show one year per page. A row with an early amortization shows its applied amount and its type: Capital, or Periods with the periods it cut (e.g. "Periods · −12 months").
 
 With a signing date, monthly schedules replace Year with Date (month and year, e.g. `Mar 2027`) and show one calendar year per page; annual schedules get a Year column with the calendar year.
 

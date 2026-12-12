@@ -274,14 +274,33 @@ class TestCapitalAmortization:
 
 
 class TestPeriodsAmortization:
-    def test_by_amount_keeps_payment_and_shortens_term(self) -> None:
+    def test_by_amount_rounds_down_to_whole_periods(self) -> None:
         summary = summarize(loan_mortgage(), [by_amount(24, "20000")])
-        assert all(row.payment == D("843.21") for row in summary.schedule[:-1])
-        assert summary.schedule[-1].payment < D("843.21")
-        assert summary.number_of_payments == 309
-        assert summary.payments_saved == 51
+        row = summary.schedule[23]
+        assert row.early_amortization <= D("20000")
+        assert row.periods_cut == summary.payments_saved == 360 - summary.number_of_payments
+        assert all(r.payment == D("843.21") for r in summary.schedule[:-1])
+        assert abs(summary.schedule[-1].payment - D("843.21")) < D("1.00")
         assert summary.current_payment == D("843.21")
+        # One more period would have cost more than the amount given.
+        more = summarize(loan_mortgage(), [by_periods(24, row.periods_cut + 1)])
+        assert more.schedule[23].early_amortization > D("20000")
         assert_consistent(loan_mortgage(), by_amount(24, "20000"))
+
+    def test_by_amount_matches_by_periods(self) -> None:
+        exact = amortization_schedule(loan_mortgage(), [by_amount(24, "9001.33")])
+        rounded = amortization_schedule(loan_mortgage(), [by_amount(24, "9388.23")])
+        assert exact == rounded == amortization_schedule(loan_mortgage(), [by_periods(24, 24)])
+
+    def test_by_amount_of_the_whole_balance_cancels_the_loan(self) -> None:
+        balance = amortization_schedule(loan_mortgage())[23].balance
+        summary = summarize(loan_mortgage(), [by_amount(24, str(balance))])
+        assert summary.number_of_payments == 24
+        assert summary.schedule[23].periods_cut == 336
+
+    def test_periods_cut_is_zero_for_capital(self) -> None:
+        schedule = amortization_schedule(loan_mortgage(), [capital(12, "1000")])
+        assert all(row.periods_cut == 0 for row in schedule)
 
     def test_by_periods_cuts_exactly_that_many_periods(self) -> None:
         summary = summarize(loan_mortgage(), [by_periods(24, 24)])
@@ -304,8 +323,10 @@ class TestPeriodsAmortization:
         assert summary.schedule[1].early_amortization == D("3000.00")
         assert summary.number_of_payments == 9
         summary = summarize(conditions, [by_amount(2, "2500")])
+        assert summary.schedule[1].early_amortization == D("2000.00")
+        assert summary.schedule[1].periods_cut == 2
         assert summary.number_of_payments == 10
-        assert summary.schedule[-1].payment == D("500.00")
+        assert summary.schedule[-1].payment == D("1000.00")
         assert_consistent(conditions, by_amount(2, "2500"))
 
     def test_annual_frequency(self) -> None:
@@ -317,12 +338,12 @@ class TestPeriodsAmortization:
         assert [row.year for row in summary.schedule] == list(range(1, 8))
         assert_consistent(conditions, by_periods(2, 3))
 
-    def test_zero_payment_keeps_the_term(self) -> None:
-        # 1 € over 600 months: the payment rounds to 0.00, the last period pays it all.
+    def test_zero_payment_cannot_cut_periods(self) -> None:
+        # 1 € over 600 months: the payment rounds to 0.00, so only repaying it all cuts periods.
         conditions = loan_mortgage(loan="1", tin="0", years=50)
-        schedule = amortization_schedule(conditions, [by_amount(10, "0.50")])
-        assert len(schedule) == 600
-        assert schedule[-1].payment == D("0.50")
+        with pytest.raises(MortgageValidationError, match="must be at least 1.00"):
+            amortization_schedule(conditions, [by_amount(10, "0.50")])
+        assert len(amortization_schedule(conditions, [by_amount(10, "1")])) == 10
 
 
 class TestCombinedAmortizations:
@@ -381,6 +402,7 @@ class TestAmortizationValidation:
         [
             ([capital(12, "199999")], "amount", "period 12: must not exceed"),
             ([by_periods(12, 349)], "periods", "period 12: must be at most 348"),
+            ([by_amount(12, "100")], "amount", "period 12: must be at least"),
             ([capital(360, "1")], "period", "period 360: the loan is already paid off"),
             ([capital(361, "1")], "period", "period 361: the loan is already paid off"),
             (

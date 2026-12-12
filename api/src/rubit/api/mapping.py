@@ -11,7 +11,14 @@ from rubit.api.schemas import (
     MortgageOut,
     PurchaseMortgageIn,
 )
-from rubit.domain import MortgageConditions, MortgageSummary, PurchaseInfo, summarize
+from rubit.domain import (
+    AmortizationRow,
+    AmortizationType,
+    MortgageConditions,
+    MortgageSummary,
+    PurchaseInfo,
+    summarize,
+)
 from rubit.persistence import AmortizationRecord, MortgageMode, MortgageRecord
 
 type MortgageInput = PurchaseMortgageIn | LoanMortgageIn
@@ -111,11 +118,17 @@ def to_out(record: MortgageRecord, amortizations: Sequence[AmortizationRecord]) 
     return _to_out(record, _summarize(record, amortizations))
 
 
+def _row_out(row: AmortizationRow) -> AmortizationRowOut:
+    fields = asdict(row)
+    del fields["periods_cut"]  # reported on the amortization itself
+    return AmortizationRowOut(**fields)
+
+
 def to_detail_out(
     record: MortgageRecord, amortizations: Sequence[AmortizationRecord]
 ) -> MortgageDetailOut:
     summary = _summarize(record, amortizations)
-    early_by_period = {row.period: row.early_amortization for row in summary.schedule}
+    rows_by_period = {row.period: row for row in summary.schedule}
     return MortgageDetailOut(
         **_to_out(record, summary).model_dump(),
         amortizations=[
@@ -124,9 +137,14 @@ def to_detail_out(
                 type=a.type,
                 amount=a.amount,
                 periods=a.periods,
-                applied_amount=early_by_period[a.period],
+                applied_amount=rows_by_period[a.period].early_amortization,
+                applied_periods=(
+                    None
+                    if a.type is AmortizationType.CAPITAL
+                    else rows_by_period[a.period].periods_cut
+                ),
             )
             for a in amortizations
         ],
-        schedule=[AmortizationRowOut(**asdict(row)) for row in summary.schedule],
+        schedule=[_row_out(row) for row in summary.schedule],
     )

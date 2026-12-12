@@ -217,6 +217,7 @@ class TestAmortizations:
                 "amount": "20000",
                 "periods": None,
                 "applied_amount": "20000.00",
+                "applied_periods": None,
             }
         ]
         assert body["schedule"][11]["early_amortization"] == "20000.00"
@@ -234,9 +235,20 @@ class TestAmortizations:
         body = self.put(client, created["id"], 24, {"type": "periods", "periods": 24})
         assert body["amortizations"][0]["amount"] is None
         assert body["amortizations"][0]["applied_amount"] == "9001.33"
+        assert body["amortizations"][0]["applied_periods"] == 24
         assert body["number_of_payments"] == 336
         assert body["payments_saved"] == 24
         assert len(body["schedule"]) == 336
+
+    def test_periods_by_amount_rounds_down_to_whole_periods(
+        self, client: TestClient, reference_loan: Payload
+    ) -> None:
+        created = create(client, reference_loan)
+        body = self.put(client, created["id"], 24, {"type": "periods", "amount": "9200"})
+        assert body["amortizations"][0]["amount"] == "9200"
+        assert body["amortizations"][0]["applied_amount"] == "9001.33"
+        assert body["amortizations"][0]["applied_periods"] == 24
+        assert body["payments_saved"] == 24
 
     def test_replace_and_delete(self, client: TestClient, reference_loan: Payload) -> None:
         mortgage_id = create(client, reference_loan)["id"]
@@ -267,6 +279,7 @@ class TestAmortizations:
         [
             (12, {"type": "capital", "amount": "300000"}, "amount", "period 12: must not exceed"),
             (12, {"type": "periods", "periods": 400}, "periods", "period 12: must be at most"),
+            (12, {"type": "periods", "amount": "1"}, "amount", "period 12: must be at least"),
             (361, {"type": "capital", "amount": "1"}, "period", "period 361: the loan is"),
             (12, {"type": "capital", "periods": 2}, "periods", "only periods"),
             (12, {"type": "periods"}, "amount", "provide either"),
@@ -377,6 +390,7 @@ class TestStartDate:
         )
         body = response.json()
         assert body["amortizations"][0]["applied_amount"] == "9001.33"
+        assert body["amortizations"][0]["applied_periods"] == 24
         assert body["schedule"][24]["early_amortization"] == "9001.33"
         assert body["end_date"] == "2055-03-01"
 

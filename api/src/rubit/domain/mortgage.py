@@ -151,7 +151,9 @@ class EarlyAmortization:
     """An early repayment made after the regular payment of ``period``.
 
     It is given either as an ``amount``, or (``periods`` type only) as the number of
-    ``periods`` to cut from the term, in which case the amount is derived.
+    ``periods`` to cut from the term, in which case the amount is derived. A ``periods``
+    amortization always cuts whole periods: an ``amount`` is rounded down to the amount
+    that cuts the most whole periods it covers.
     """
 
     period: int
@@ -188,6 +190,8 @@ class AmortizationRow:
     amortized: Decimal
     date: dt.date | None = None
     """First day of the payment month, when the mortgage has a signing date."""
+    periods_cut: int = 0
+    """Periods this row's early amortization cut from the term (0 for capital ones)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +253,27 @@ def periods_to_repay(balance: Decimal, payment: Decimal, rate: Decimal) -> int:
     return ceil(-(1 - balance * rate / payment).ln() / (1 + rate).ln())
 
 
+def _whole_periods_for(
+    amount: Decimal, balance: Decimal, payment: Decimal, rate: Decimal, remaining: int
+) -> int:
+    """Most whole periods (up to ``remaining``) an early repayment of ``amount`` can cut.
+
+    Cutting ``k`` periods costs ``balance − PV(remaining − k)``; 0 when not even one fits.
+    """
+    if amount >= balance:
+        return remaining
+    target = balance - amount  # what the payments still due must repay
+    if payment <= target * rate:
+        return 0  # the payment doesn't even cover the interest (only on rounded-to-0 payments)
+    # Payments still needed: estimate, then settle it against the cent-rounded present value.
+    needed = min(periods_to_repay(target, payment, rate), remaining)
+    while needed < remaining and present_value(payment, rate, needed) < target:
+        needed += 1
+    while needed > 0 and present_value(payment, rate, needed - 1) >= target:
+        needed -= 1
+    return remaining - needed
+
+
 def _by_period(amortizations: Iterable[EarlyAmortization]) -> dict[int, EarlyAmortization]:
     by_period: dict[int, EarlyAmortization] = {}
     for amortization in amortizations:
@@ -301,6 +326,7 @@ def _build_schedule(
         amortized += principal
 
         early = to_cents(ZERO)
+        periods_cut = 0
         amortization = pending.pop(period, None)
         if amortization is not None:
             if balance == ZERO:
@@ -308,29 +334,42 @@ def _build_schedule(
                     "period", f"period {period}: the loan is already paid off"
                 )
             remaining = last_period - period
-            if amortization.periods is not None:
-                if amortization.periods > remaining:
-                    raise MortgageValidationError(
-                        "periods", f"period {period}: must be at most {remaining}, the periods left"
-                    )
-                last_period -= amortization.periods
-                early = balance - present_value(payment, rate, last_period - period)
-            else:
+            if amortization.amount is not None and to_cents(amortization.amount) > balance:
+                raise MortgageValidationError(
+                    "amount",
+                    f"period {period}: must not exceed the outstanding balance ({balance})",
+                )
+            if amortization.type is AmortizationType.CAPITAL:
                 assert amortization.amount is not None
                 early = to_cents(amortization.amount)
-                if early > balance:
-                    raise MortgageValidationError(
-                        "amount",
-                        f"period {period}: must not exceed the outstanding balance ({balance})",
+            else:
+                if amortization.periods is not None:
+                    cut = amortization.periods
+                    if cut > remaining:
+                        raise MortgageValidationError(
+                            "periods",
+                            f"period {period}: must be at most {remaining}, the periods left",
+                        )
+                else:
+                    assert amortization.amount is not None
+                    cut = _whole_periods_for(
+                        to_cents(amortization.amount), balance, payment, rate, remaining
                     )
+                    if cut == 0:
+                        minimum = balance - present_value(payment, rate, remaining - 1)
+                        raise MortgageValidationError(
+                            "amount",
+                            f"period {period}: must be at least {minimum} to cut one period",
+                        )
+                periods_cut = cut
+                last_period -= cut
+                early = balance - present_value(payment, rate, last_period - period)
             balance -= early
             amortized += early
             if balance == ZERO:
                 payment = to_cents(ZERO)  # cancelled: nothing more to pay
             elif amortization.type is AmortizationType.CAPITAL:
                 payment = periodic_payment(balance, rate, remaining)
-            elif amortization.amount is not None and payment > ZERO:
-                last_period = period + min(periods_to_repay(balance, payment, rate), remaining)
 
         rows.append(
             AmortizationRow(
@@ -343,6 +382,7 @@ def _build_schedule(
                 balance=balance,
                 amortized=amortized,
                 date=conditions.payment_date(period),
+                periods_cut=periods_cut,
             )
         )
 

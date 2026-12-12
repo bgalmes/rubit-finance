@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { describe, expect, it } from 'vitest'
 import AmortizationTable from '~/components/AmortizationTable.vue'
-import type { AmortizationRow } from '~/types/api'
+import type { Amortization, AmortizationRow } from '~/types/api'
 
 function row(period: number, perYear: number, early = '0.00', date: string | null = null): AmortizationRow {
   return {
@@ -17,11 +17,23 @@ function row(period: number, perYear: number, early = '0.00', date: string | nul
   }
 }
 
+function amortization(period: number, appliedPeriods: number | null = null): Amortization {
+  return {
+    period,
+    type: appliedPeriods === null ? 'capital' : 'periods',
+    amount: '500.00',
+    periods: null,
+    applied_amount: '500.00',
+    applied_periods: appliedPeriods,
+  }
+}
+
 describe('AmortizationTable', () => {
   it('shows the payment year and the early amortizations of monthly schedules', async () => {
-    const schedule = Array.from({ length: 24 }, (_, i) => row(i + 1, 12, i === 2 ? '500.00' : '0.00'))
+    const schedule = Array.from({ length: 24 }, (_, i) =>
+      row(i + 1, 12, i === 2 || i === 4 ? '500.00' : '0.00'))
     const wrapper = await mountSuspended(AmortizationTable, {
-      props: { schedule, frequency: 'monthly' },
+      props: { schedule, amortizations: [amortization(3), amortization(5, 12)], frequency: 'monthly' },
     })
 
     const headers = wrapper.findAll('thead th').map(th => th.text())
@@ -33,7 +45,9 @@ describe('AmortizationTable', () => {
     expect(rows).toHaveLength(12)
     const third = rows[2]!.findAll('td').map(td => td.text())
     expect(third.slice(0, 2)).toEqual(['1', '3'])
-    expect(third).toContain('€500.00')
+    expect(third[5]).toMatch(/€500.00\s*Capital/)
+    expect(rows[4]!.findAll('td')[5]!.text()).toMatch(/€500.00\s*Periods · −12 months/)
+    expect(rows[0]!.findAll('td')[5]!.text()).toBe('')
 
     await rows[0]!.find('button').trigger('click')
     expect(wrapper.emitted('amortize')).toEqual([[1]])
@@ -43,11 +57,12 @@ describe('AmortizationTable', () => {
   })
 
   it('has no year column for annual schedules', async () => {
-    const schedule = Array.from({ length: 10 }, (_, i) => row(i + 1, 1))
+    const schedule = Array.from({ length: 10 }, (_, i) => row(i + 1, 1, i === 1 ? '500.00' : '0.00'))
     const wrapper = await mountSuspended(AmortizationTable, {
-      props: { schedule, frequency: 'annual' },
+      props: { schedule, amortizations: [amortization(2, 1)], frequency: 'annual' },
     })
     expect(wrapper.findAll('thead th')[0]!.text()).toBe('Period')
+    expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('Periods · −1 year')
     expect(wrapper.find('[data-testid="year-label"]').exists()).toBe(false)
   })
 
@@ -59,7 +74,7 @@ describe('AmortizationTable', () => {
       return { ...row(i, 12, '0.00', date), year: Math.max(1, Math.floor((i - 1) / 12) + 1) }
     })
     const wrapper = await mountSuspended(AmortizationTable, {
-      props: { schedule, frequency: 'monthly' },
+      props: { schedule, amortizations: [], frequency: 'monthly' },
     })
 
     expect(wrapper.findAll('thead th').map(th => th.text()).slice(0, 2)).toEqual(['Date', 'Period'])
@@ -76,7 +91,7 @@ describe('AmortizationTable', () => {
   it('shows the calendar year of annual schedules with a signing date', async () => {
     const schedule = Array.from({ length: 4 }, (_, i) => row(i, 1, '0.00', `${2027 + i}-12-01`))
     const wrapper = await mountSuspended(AmortizationTable, {
-      props: { schedule, frequency: 'annual' },
+      props: { schedule, amortizations: [], frequency: 'annual' },
     })
     expect(wrapper.findAll('thead th')[0]!.text()).toBe('Year')
     expect(wrapper.findAll('tbody tr').map(tr => tr.find('td').text())).toEqual([

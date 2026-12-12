@@ -94,7 +94,8 @@
     "principal": "Principal",
     "earlyAmortization": "Early amortization",
     "balance": "Outstanding balance",
-    "amortized": "Amortized capital"
+    "amortized": "Amortized capital",
+    "periodsBadge": "{type} · −{count}"
   },
   "compare": {
     "title": "Compare mortgages",
@@ -146,6 +147,7 @@
     "count": {
       "monthly": "0 months | {n} month | {n} months",
       "annual": "0 years | {n} year | {n} years"
-    }
+    },
+    "amountRoundedHelp": "Rounded down to the amount that cuts a whole number of {unit}."
   }
 }

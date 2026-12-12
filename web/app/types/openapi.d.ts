@@ -100,6 +100,8 @@ export interface components {
             amount: string | null;
             /** Applied Amount */
             applied_amount: string;
+            /** Applied Periods */
+            applied_periods: number | null;
             /** Period */
             period: number;
             /** Periods */

@@ -63,6 +63,8 @@ class AmortizationOut(BaseModel):
     periods: int | None
     applied_amount: Decimal
     """The amount actually repaid (derived when given as a number of periods)."""
+    applied_periods: int | None
+    """Periods cut from the term (``periods`` type only; ``None`` for capital)."""
 
 
 class AmortizationRowOut(BaseModel):

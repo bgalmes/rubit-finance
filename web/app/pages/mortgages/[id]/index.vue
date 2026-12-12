@@ -98,6 +98,7 @@ async function remove() {
         <AmortizationTable
           :key="mortgage.id"
           :schedule="mortgage.schedule"
+          :amortizations="mortgage.amortizations"
           :frequency="mortgage.frequency"
           @amortize="openAmortization"
           @remove="removeAmortization"

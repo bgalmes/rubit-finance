@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { AmortizationRow, PaymentFrequency } from '~/types/api'
+import type { Amortization, AmortizationRow, PaymentFrequency } from '~/types/api'
 
 const props = defineProps<{
   schedule: AmortizationRow[]
+  amortizations: Amortization[]
   frequency: PaymentFrequency
 }>()
 const emit = defineEmits<{
@@ -58,6 +59,17 @@ const dateColumn = computed<TableColumn<AmortizationRow>[]>(() => {
 
 const hasEarly = (row: AmortizationRow) => Number(row.early_amortization) > 0
 
+const amortizationsByPeriod = computed(() => new Map(props.amortizations.map(a => [a.period, a])))
+/** "Capital", or "Periods · −12 months" with the periods it cut from the term. */
+function earlyLabel(period: number): string {
+  const amortization = amortizationsByPeriod.value.get(period)
+  if (!amortization) return ''
+  const type = t(`amortization.type.${amortization.type}`)
+  if (amortization.applied_periods === null) return type
+  const count = t(`amortization.count.${props.frequency}`, amortization.applied_periods)
+  return t('schedule.periodsBadge', { type, count })
+}
+
 const money = (key: 'payment' | 'interest' | 'principal' | 'balance' | 'amortized') => ({
   accessorKey: key,
   header: t(`schedule.${key}`),
@@ -75,7 +87,8 @@ const columns = computed<TableColumn<AmortizationRow>[]>(() => [
   {
     accessorKey: 'early_amortization',
     header: t('schedule.earlyAmortization'),
-    cell: ({ row }) => (hasEarly(row.original) ? formatEUR(row.original.early_amortization) : ''),
+    // Filled by the #early_amortization-cell slot; empty when there's none.
+    cell: () => '',
     meta: right,
   },
   money('balance'),
@@ -87,6 +100,17 @@ const columns = computed<TableColumn<AmortizationRow>[]>(() => [
 <template>
   <div class="space-y-3">
     <UTable :data="rows" :columns="columns" class="rounded-md border border-default">
+      <template #early_amortization-cell="{ row }">
+        <div v-if="hasEarly(row.original)" class="flex items-center justify-end gap-2">
+          {{ formatEUR(row.original.early_amortization) }}
+          <UBadge
+            :label="earlyLabel(row.original.period)"
+            :color="amortizationsByPeriod.get(row.original.period)?.type === 'periods' ? 'primary' : 'neutral'"
+            variant="subtle"
+            size="sm"
+          />
+        </div>
+      </template>
       <template #actions-cell="{ row }">
         <div v-if="hasEarly(row.original)" class="flex justify-end gap-1">
           <UButton

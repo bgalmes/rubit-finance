@@ -103,7 +103,15 @@ async function onSubmit(event: FormSubmitEvent<AmortizationFormState>) {
         >
           <UInputNumber v-model="state.periods" :min="1" :step="1" class="w-full" />
         </UFormField>
-        <UFormField v-else :label="t('amortization.amountLabel')" name="amount" required>
+        <UFormField
+          v-else
+          :label="t('amortization.amountLabel')"
+          :help="state.type === 'periods'
+            ? t('amortization.amountRoundedHelp', { unit: t(`amortization.unit.${frequency}`) })
+            : undefined"
+          name="amount"
+          required
+        >
           <UInputNumber
             v-model="state.amount"
             :format-options="{ style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }"

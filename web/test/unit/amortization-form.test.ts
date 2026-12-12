@@ -59,9 +59,9 @@ describe('amortizationFormToPayload', () => {
 
 describe('amortizationToForm', () => {
   it('round-trips stored amortizations', () => {
-    const byAmount = { period: 3, type: 'capital', amount: '2000', periods: null, applied_amount: '2000.00' } as const
+    const byAmount = { period: 3, type: 'capital', amount: '2000', periods: null, applied_amount: '2000.00', applied_periods: null } as const
     expect(amortizationToForm(byAmount)).toEqual({ type: 'capital', entry: 'amount', amount: 2000, periods: null })
-    const byPeriods = { period: 3, type: 'periods', amount: null, periods: 4, applied_amount: '3100.20' } as const
+    const byPeriods = { period: 3, type: 'periods', amount: null, periods: 4, applied_amount: '3100.20', applied_periods: 4 } as const
     expect(amortizationToForm(byPeriods)).toEqual({ type: 'periods', entry: 'periods', amount: null, periods: 4 })
   })
 })
