@@ -3,8 +3,10 @@
     "title": "Rubit Finance",
     "nav": {
       "mortgages": "Mortgages",
+      "mortgageList": "All mortgages",
       "new": "New mortgage",
-      "compare": "Compare"
+      "compare": "Compare",
+      "investments": "Investments"
     }
   },
   "common": {
@@ -16,7 +18,8 @@
     "back": "Back",
     "notAvailable": "—",
     "loading": "Loading…",
-    "error": "Something went wrong: {message}"
+    "error": "Something went wrong: {message}",
+    "refresh": "Refresh"
   },
   "frequency": {
     "monthly": "Monthly",
@@ -64,7 +67,8 @@
     "cents": "Use at most 2 decimals",
     "savingsTooHigh": "Must be less than purchase price + initial expenses",
     "wholePositive": "Must be a whole number of 1 or more",
-    "aboveBalance": "Must not exceed the outstanding balance"
+    "aboveBalance": "Must not exceed the outstanding balance",
+    "shareDecimals": "Use at most 6 decimals"
   },
   "list": {
     "title": "Mortgages",
@@ -149,5 +153,43 @@
       "annual": "0 years | {n} year | {n} years"
     },
     "amountRoundedHelp": "Rounded down to the amount that cuts a whole number of {unit}."
+  },
+  "investments": {
+    "title": "Investments",
+    "add": "Add asset",
+    "empty": "No assets yet. Add the stocks, ETFs, funds or crypto you hold to see what they're worth in euros.",
+    "deleteConfirm": "Remove “{name}” from your portfolio?",
+    "total": "Portfolio value",
+    "dailyChange": "Today",
+    "stale": "Yahoo Finance can't be reached right now. Showing the last known prices, from {time}.",
+    "incomplete": "Some assets have no price yet, so they're left out of the total.",
+    "source": "Prices from Yahoo Finance, updated {time}. They may be delayed.",
+    "columns": {
+      "asset": "Asset",
+      "shares": "Shares",
+      "price": "Price",
+      "value": "Value (EUR)",
+      "change": "Daily change",
+      "weight": "Weight"
+    },
+    "type": {
+      "EQUITY": "Stock",
+      "ETF": "ETF",
+      "MUTUALFUND": "Fund",
+      "CRYPTOCURRENCY": "Crypto"
+    },
+    "staleBadge": "Last known",
+    "modal": {
+      "addTitle": "Add asset",
+      "addDescription": "Search Yahoo Finance by name or ticker.",
+      "editTitle": "Edit “{name}”",
+      "editDescription": "Change the number of shares you hold.",
+      "asset": "Asset",
+      "searchPlaceholder": "Search, e.g. Apple or VWCE",
+      "noResults": "No matching assets.",
+      "typeToSearch": "Type a name or ticker.",
+      "shares": "Shares",
+      "sharesHelp": "Fractions allowed, up to 6 decimals."
+    }
   }
 }

@@ -1,4 +1,4 @@
-import type { Mortgage } from '../app/types/api'
+import type { Holding, Mortgage } from '../app/types/api'
 
 export const purchaseMortgage: Mortgage = {
   id: 1,
@@ -48,4 +48,58 @@ export const loanMortgage: Mortgage = {
   number_of_payments: 10,
   interest_saved: '0.00',
   payments_saved: 0,
+}
+
+export const appleHolding: Holding = {
+  id: 1,
+  symbol: 'AAPL',
+  name: 'Apple Inc.',
+  exchange: 'NASDAQ',
+  type: 'EQUITY',
+  shares: '2.5',
+  currency: 'USD',
+  price: '250',
+  previous_close: '240',
+  value_eur: '500.00',
+  change_eur: '-12.50',
+  change_pct: '-2.44',
+  weight_pct: '33.33',
+  price_as_of: '2026-12-12T10:00:00Z',
+  stale: false,
+}
+
+export const santanderHolding: Holding = {
+  id: 2,
+  symbol: 'SAN.MC',
+  name: 'Banco Santander',
+  exchange: 'Madrid',
+  type: 'EQUITY',
+  shares: '200',
+  currency: 'EUR',
+  price: '5',
+  previous_close: '4.9',
+  value_eur: '1000.00',
+  change_eur: '20.41',
+  change_pct: '2.08',
+  weight_pct: '66.67',
+  price_as_of: '2026-12-12T10:00:00Z',
+  stale: true,
+}
+
+export const unpricedHolding: Holding = {
+  id: 3,
+  symbol: 'GONE',
+  name: 'Gone Co',
+  exchange: '',
+  type: 'ETF',
+  shares: '1',
+  currency: 'GBP',
+  price: null,
+  previous_close: null,
+  value_eur: null,
+  change_eur: null,
+  change_pct: null,
+  weight_pct: null,
+  price_as_of: null,
+  stale: false,
 }

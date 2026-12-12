@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from rubit.domain import AmortizationType, PaymentFrequency
+from rubit.domain import AmortizationType, AssetType, PaymentFrequency
 from rubit.domain.mortgage import MAX_TIN, MAX_YEARS, MIN_YEARS
 from rubit.persistence import MortgageMode
 
@@ -113,3 +113,69 @@ class MortgageDetailOut(MortgageOut):
 
 class ComparisonOut(BaseModel):
     mortgages: list[MortgageOut]
+
+
+# Investments
+
+
+Shares = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6)]
+
+
+class HoldingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str = Field(min_length=1, max_length=32)
+    """A Yahoo Finance symbol, as returned by the search."""
+    shares: Shares
+
+    @field_validator("symbol")
+    @classmethod
+    def strip_symbol(cls, value: str) -> str:
+        return value.strip().upper()
+
+
+class HoldingUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shares: Shares
+
+
+class AssetMatchOut(BaseModel):
+    symbol: str
+    name: str
+    exchange: str
+    type: AssetType
+
+
+class HoldingOut(BaseModel):
+    id: int
+    symbol: str
+    name: str
+    exchange: str
+    type: AssetType
+    shares: Decimal
+    currency: str
+    """The currency ``price`` is in (the major unit: ``GBP`` for assets quoted in ``GBp``)."""
+    price: Decimal | None
+    previous_close: Decimal | None
+    value_eur: Decimal | None
+    change_eur: Decimal | None
+    change_pct: Decimal | None
+    weight_pct: Decimal | None
+    price_as_of: dt.datetime | None
+    """When the price was fetched."""
+    stale: bool
+    """The price is the last known one: Yahoo Finance couldn't be reached."""
+
+
+class PortfolioOut(BaseModel):
+    total_eur: Decimal
+    change_eur: Decimal | None
+    change_pct: Decimal | None
+    incomplete: bool
+    """Some holding has no price and is left out of the total and the weights."""
+    stale: bool
+    """Some price is the last known one: Yahoo Finance couldn't be reached."""
+    as_of: dt.datetime | None
+    """When the oldest price shown was fetched."""
+    holdings: list[HoldingOut]

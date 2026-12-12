@@ -1,4 +1,5 @@
-"""Database models. Only the mortgage inputs are stored; derived data is computed on request."""
+"""Database models. Only inputs are stored (mortgage conditions, holdings) plus the last known
+market prices; derived data is computed on request."""
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -10,10 +11,13 @@ from sqlmodel import Field, SQLModel
 
 from rubit.domain import (
     AmortizationType,
+    AssetType,
     EarlyAmortization,
+    Holding,
     MortgageConditions,
     PaymentFrequency,
     PurchaseInfo,
+    Quote,
 )
 
 
@@ -86,4 +90,49 @@ class AmortizationRecord(SQLModel, table=True):
     def to_domain(self) -> EarlyAmortization:
         return EarlyAmortization(
             period=self.period, type=self.type, amount=self.amount, periods=self.periods
+        )
+
+
+def as_utc(value: datetime) -> datetime:
+    """SQLite drops the time zone: stored datetimes are UTC."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+class HoldingRecord(SQLModel, table=True):
+    """The shares held of an asset, with the asset details learnt when it was added."""
+
+    __tablename__ = "holdings"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
+
+    id: int | None = Field(default=None, primary_key=True)
+    symbol: str = Field(unique=True)
+    name: str
+    exchange: str
+    type: AssetType
+    currency: str
+    """As quoted by Yahoo, which may be a minor unit such as ``GBp``."""
+    shares: Decimal = Field(sa_type=DecimalString)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    def to_domain(self) -> Holding:
+        assert self.id is not None
+        return Holding(id=self.id, symbol=self.symbol, shares=self.shares)
+
+
+class PriceRecord(SQLModel, table=True):
+    """The last price fetched for a symbol (an asset or an ``EURxxx=X`` exchange rate)."""
+
+    __tablename__ = "market_prices"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
+
+    symbol: str = Field(primary_key=True)
+    currency: str
+    price: Decimal = Field(sa_type=DecimalString)
+    previous_close: Decimal | None = Field(default=None, sa_type=DecimalString)
+    fetched_at: datetime
+
+    def to_quote(self) -> Quote:
+        return Quote(
+            symbol=self.symbol,
+            currency=self.currency,
+            price=self.price,
+            previous_close=self.previous_close,
         )

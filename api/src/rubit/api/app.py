@@ -11,8 +11,10 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from rubit.api.routers import mortgages
+from rubit.api.routers import investments, mortgages
 from rubit.domain import MortgageValidationError
+from rubit.market import MarketDataProvider, MarketDataUnavailable, PriceService
+from rubit.market.yahoo import YahooMarketData
 from rubit.persistence import create_db_engine, default_db_path
 
 WEB_DIR_ENV = "RUBIT_WEB_DIR"
@@ -31,6 +33,7 @@ def find_web_dir() -> Path | None:
 class Settings:
     db_path: Path = field(default_factory=default_db_path)
     web_dir: Path | None = field(default_factory=find_web_dir)
+    market_data: MarketDataProvider = field(default_factory=YahooMarketData)
 
 
 class SPAStaticFiles(StaticFiles):
@@ -63,18 +66,30 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
     return JSONResponse({"detail": detail}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
+async def market_data_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, MarketDataUnavailable)
+    return JSONResponse(
+        {"detail": "Yahoo Finance can't be reached right now. Try again later."},
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.engine = create_db_engine(settings.db_path)
+        app.state.market_data = settings.market_data
+        app.state.price_service = PriceService(settings.market_data)
         yield
         app.state.engine.dispose()
 
     app = FastAPI(title="Rubit Finance", version="0.1.0", lifespan=lifespan)
     app.add_exception_handler(MortgageValidationError, validation_error_handler)
+    app.add_exception_handler(MarketDataUnavailable, market_data_unavailable_handler)
     app.include_router(mortgages.router)
+    app.include_router(investments.router)
     if settings.web_dir is not None:
         app.mount("/", SPAStaticFiles(settings.web_dir), name="web")
     return app

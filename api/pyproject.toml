@@ -11,6 +11,7 @@ dependencies = [
     "platformdirs>=4.11.12",
     "sqlmodel>=0.0.46",
     "uvicorn>=0.53.0",
+    "yfinance>=1.8.0",
 ]
 
 [project.scripts]
@@ -39,9 +40,11 @@ pythonVersion = "3.13"
 include = ["src", "tests"]
 venvPath = "."
 venv = ".venv"
+extraPaths = ["src", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers"
 
 [tool.coverage.run]

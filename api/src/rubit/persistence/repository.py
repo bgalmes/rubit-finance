@@ -1,9 +1,11 @@
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from datetime import datetime
 
 from sqlmodel import Session, col, select
 
-from rubit.persistence.models import AmortizationRecord, MortgageRecord
+from rubit.domain import Quote
+from rubit.persistence.models import AmortizationRecord, HoldingRecord, MortgageRecord, PriceRecord
 
 DEFAULT_NAME_PATTERN = re.compile(r"^Mortgage (\d+)$")
 
@@ -77,3 +79,54 @@ class MortgageRepository:
         while n in used:
             n += 1
         return f"Mortgage {n}"
+
+
+class HoldingRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def all(self) -> Sequence[HoldingRecord]:
+        return self._session.exec(select(HoldingRecord).order_by(col(HoldingRecord.id))).all()
+
+    def get(self, holding_id: int) -> HoldingRecord | None:
+        return self._session.get(HoldingRecord, holding_id)
+
+    def get_by_symbol(self, symbol: str) -> HoldingRecord | None:
+        statement = select(HoldingRecord).where(HoldingRecord.symbol == symbol)
+        return self._session.exec(statement).first()
+
+    def save(self, record: HoldingRecord) -> HoldingRecord:
+        self._session.add(record)
+        self._session.commit()
+        self._session.refresh(record)
+        return record
+
+    def delete(self, record: HoldingRecord) -> None:
+        self._session.delete(record)
+        self._session.commit()
+
+
+class PriceRepository:
+    """The last known market prices, kept to show something when Yahoo can't be reached."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_many(self, symbols: Sequence[str]) -> list[PriceRecord]:
+        statement = select(PriceRecord).where(col(PriceRecord.symbol).in_(symbols))
+        return list(self._session.exec(statement))
+
+    def upsert_many(self, quotes: Iterable[Quote], fetched_at: datetime) -> None:
+        for quote in quotes:
+            record = self._session.get(PriceRecord, quote.symbol) or PriceRecord(
+                symbol=quote.symbol,
+                currency=quote.currency,
+                price=quote.price,
+                fetched_at=fetched_at,
+            )
+            record.currency = quote.currency
+            record.price = quote.price
+            record.previous_close = quote.previous_close
+            record.fetched_at = fetched_at
+            self._session.add(record)
+        self._session.commit()

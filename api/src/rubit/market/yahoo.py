@@ -1,0 +1,106 @@
+"""Yahoo Finance market data through ``yfinance``, the only module that imports it.
+
+``yfinance`` ships without type information, so the checks that need it are relaxed in
+this file only.
+"""
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+
+import logging
+import math
+from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
+from typing import Any
+
+import yfinance as yf
+
+from rubit.domain import AssetType, Quote
+from rubit.market.provider import AssetMatch, MarketDataUnavailable
+
+MAX_RESULTS = 10
+# Yahoo returns futures, options, indices, … too; ask for more so enough are left.
+SEARCH_REQUEST_SIZE = 25
+MAX_WORKERS = 8
+# Yahoo sends many prices as float32 widened to double: ~7 significant digits are real.
+SIGNIFICANT_DIGITS = 7
+
+# Failures are reported through MarketDataUnavailable; yfinance's own logging is noise.
+logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+
+
+def parse_search_results(
+    raw: Iterable[Mapping[str, Any]], limit: int = MAX_RESULTS
+) -> list[AssetMatch]:
+    """Keep the results that can be held, as ``AssetMatch``es."""
+    allowed = {asset_type.value for asset_type in AssetType}
+    matches: list[AssetMatch] = []
+    for item in raw:
+        symbol = item.get("symbol")
+        quote_type = item.get("quoteType")
+        if not isinstance(symbol, str) or quote_type not in allowed:
+            continue
+        name = item.get("longname") or item.get("shortname") or symbol
+        exchange = item.get("exchDisp") or item.get("exchange") or ""
+        matches.append(
+            AssetMatch(
+                symbol=symbol,
+                name=str(name),
+                exchange=str(exchange),
+                type=AssetType(quote_type),
+            )
+        )
+        if len(matches) == limit:
+            break
+    return matches
+
+
+def to_decimal(value: object) -> Decimal | None:
+    """A float from Yahoo as a ``Decimal``; ``None`` when missing or not a finite number.
+
+    Yahoo's floats carry binary noise (``338.6499938964844`` is float32 ``338.65``), so
+    they are kept to ``SIGNIFICANT_DIGITS``; tiny crypto prices keep their digits too.
+    """
+    if not isinstance(value, int | float) or isinstance(value, bool) or not math.isfinite(value):
+        return None
+    return Decimal(f"{value:.{SIGNIFICANT_DIGITS}g}")
+
+
+class YahooMarketData:
+    def search(self, query: str) -> list[AssetMatch]:
+        try:
+            result = yf.Search(
+                query,
+                max_results=SEARCH_REQUEST_SIZE,
+                news_count=0,
+                lists_count=0,
+                raise_errors=True,
+            )
+            raw: list[Mapping[str, Any]] = list(result.quotes)
+        except Exception as exc:
+            raise MarketDataUnavailable(f"Yahoo Finance search failed: {exc}") from exc
+        return parse_search_results(raw)
+
+    def quotes(self, symbols: Sequence[str]) -> dict[str, Quote]:
+        unique = list(dict.fromkeys(symbols))
+        if not unique:
+            return {}
+        with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(unique))) as pool:
+            results = list(pool.map(_fetch_quote, unique))
+        return {quote.symbol: quote for quote in results if quote is not None}
+
+
+def _fetch_quote(symbol: str) -> Quote | None:
+    """The quote of ``symbol``; ``None`` when Yahoo has no data for it."""
+    try:
+        info = yf.Ticker(symbol).fast_info
+        currency = info.currency
+        price = to_decimal(info.last_price)
+        previous_close = to_decimal(info.previous_close)
+    except (KeyError, TypeError, ValueError):
+        return None  # unknown or delisted symbol: yfinance has no field to read
+    except Exception as exc:
+        raise MarketDataUnavailable(f"Yahoo Finance quote for {symbol} failed: {exc}") from exc
+    if not isinstance(currency, str) or not currency or price is None:
+        return None
+    return Quote(symbol=symbol, currency=currency, price=price, previous_close=previous_close)

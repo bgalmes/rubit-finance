@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiErrorMessage, apiFieldErrors } from '../../app/utils/api-errors'
+import { apiErrorMessage, apiErrorStatus, apiFieldErrors } from '../../app/utils/api-errors'
 
 describe('apiFieldErrors', () => {
   it('maps FastAPI 422 details to fields', () => {
@@ -35,5 +35,14 @@ describe('apiErrorMessage', () => {
   it('falls back to the error message', () => {
     expect(apiErrorMessage(new Error('Network down'))).toBe('Network down')
     expect(apiErrorMessage('odd')).toBe('odd')
+  })
+})
+
+describe('apiErrorStatus', () => {
+  it('reads the status of fetch errors', () => {
+    expect(apiErrorStatus({ statusCode: 409, data: { detail: 'taken' } })).toBe(409)
+    expect(apiErrorStatus(new Error('network'))).toBeUndefined()
+    expect(apiErrorStatus(null)).toBeUndefined()
+    expect(apiErrorStatus('oops')).toBeUndefined()
   })
 })

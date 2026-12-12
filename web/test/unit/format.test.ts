@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  changeSign,
   formatDate,
+  formatDateTime,
   formatEUR,
+  formatMoney,
   formatMonth,
   formatPercent,
+  formatShares,
+  formatSignedEUR,
+  formatSignedPercent,
   NOT_AVAILABLE,
 } from '../../app/utils/format'
 
@@ -45,5 +51,61 @@ describe('formatMonth and formatDate', () => {
     expect(formatMonth(null)).toBe(NOT_AVAILABLE)
     expect(formatDate('')).toBe(NOT_AVAILABLE)
     expect(formatDate('nope')).toBe(NOT_AVAILABLE)
+  })
+})
+
+describe('formatMoney', () => {
+  it('formats amounts in their own currency', () => {
+    expect(formatMoney('231.4', 'USD')).toBe('$231.40')
+    expect(formatMoney('1.155', 'GBP')).toBe('£1.155')
+    expect(formatMoney('44534.30078125', 'EUR')).toBe('€44,534.3008')
+    expect(formatMoney('1500', 'JPY')).toBe('¥1,500')
+  })
+
+  it('falls back to the code for unknown currencies', () => {
+    expect(formatMoney('12.5', 'NOTACURRENCY')).toBe('12.5 NOTACURRENCY')
+  })
+
+  it('shows a dash for missing values', () => {
+    expect(formatMoney(null, 'USD')).toBe(NOT_AVAILABLE)
+  })
+})
+
+describe('signed changes', () => {
+  it('formats with a sign', () => {
+    expect(formatSignedEUR('12.3')).toBe('+€12.30')
+    expect(formatSignedEUR('-4')).toBe('-€4.00')
+    expect(formatSignedEUR('0.00')).toBe('€0.00')
+    expect(formatSignedPercent('1.25')).toBe('+1.25%')
+    expect(formatSignedPercent('-2.5')).toBe('-2.50%')
+  })
+
+  it('shows a dash for missing values', () => {
+    expect(formatSignedEUR(null)).toBe(NOT_AVAILABLE)
+    expect(formatSignedPercent(null)).toBe(NOT_AVAILABLE)
+  })
+
+  it('tells the direction', () => {
+    expect(changeSign('3')).toBe(1)
+    expect(changeSign('-0.01')).toBe(-1)
+    expect(changeSign('0.00')).toBe(0)
+    expect(changeSign(null)).toBe(0)
+  })
+})
+
+describe('formatShares', () => {
+  it('shows up to 6 decimals', () => {
+    expect(formatShares('2.500000')).toBe('2.5')
+    expect(formatShares('1200')).toBe('1,200')
+    expect(formatShares('0.123456')).toBe('0.123456')
+    expect(formatShares(null)).toBe(NOT_AVAILABLE)
+  })
+})
+
+describe('formatDateTime', () => {
+  it('formats ISO date-times', () => {
+    expect(formatDateTime('2026-12-12T10:00:00Z')).toMatch(/12 Dec 2026, \d{2}:\d{2}/)
+    expect(formatDateTime(null)).toBe(NOT_AVAILABLE)
+    expect(formatDateTime('nope')).toBe(NOT_AVAILABLE)
   })
 })

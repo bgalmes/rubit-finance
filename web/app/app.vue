@@ -1,10 +1,26 @@
 <script setup lang="ts">
-const { t } = useI18n()
+import type { NavigationMenuItem } from '@nuxt/ui'
 
-const nav = computed(() => [
-  { label: t('app.nav.mortgages'), to: '/', icon: 'i-lucide-list' },
-  { label: t('app.nav.new'), to: '/mortgages/new', icon: 'i-lucide-plus' },
-  { label: t('app.nav.compare'), to: '/compare', icon: 'i-lucide-columns-3' },
+const { t } = useI18n()
+const route = useRoute()
+
+const inMortgages = computed(
+  () => route.path === '/' || route.path.startsWith('/mortgages') || route.path === '/compare',
+)
+
+// One entry per module; a module's pages are listed under it.
+const nav = computed<NavigationMenuItem[]>(() => [
+  {
+    label: t('app.nav.mortgages'),
+    icon: 'i-lucide-house',
+    active: inMortgages.value,
+    children: [
+      { label: t('app.nav.mortgageList'), to: '/', icon: 'i-lucide-list' },
+      { label: t('app.nav.new'), to: '/mortgages/new', icon: 'i-lucide-plus' },
+      { label: t('app.nav.compare'), to: '/compare', icon: 'i-lucide-columns-3' },
+    ],
+  },
+  { label: t('app.nav.investments'), to: '/investments', icon: 'i-lucide-chart-line' },
 ])
 </script>
 
@@ -16,7 +32,7 @@ const nav = computed(() => [
         <NuxtLink to="/" class="font-semibold">
           {{ t('app.title') }}
         </NuxtLink>
-        <UNavigationMenu :items="nav" />
+        <UNavigationMenu :items="nav" content-orientation="vertical" />
       </UContainer>
     </header>
     <UContainer class="py-8">

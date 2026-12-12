@@ -1,9 +1,15 @@
 # Rubit Finance
 
-Personal finance tools that run locally. The first module is a mortgage
-calculator (French amortization): enter a mortgage's conditions, see the full
-amortization schedule, plan early amortizations, and compare several loans
-side by side. See [PLAN.md](PLAN.md) for the full scope.
+Personal finance tools that run locally. See [PLAN.md](PLAN.md) for the full
+scope. Modules:
+
+- **Mortgages** (French amortization): enter a mortgage's conditions, see the
+  full amortization schedule, plan early amortizations, and compare several
+  loans side by side.
+- **Investments**: add the stocks, ETFs, funds and crypto you hold, with the
+  number of shares, and see what each position is worth in euros today. Prices
+  come from Yahoo Finance (through `yfinance`), so this module needs internet
+  access; when Yahoo can't be reached it shows the last known prices.
 
 ## Install
 

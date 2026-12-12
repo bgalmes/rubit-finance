@@ -2,7 +2,7 @@
 
 Application to manage personal finances. It shows results to the user based on the data they enter. It will have several modules, each one with its own objective. The project starts with a module in charge of showing all the data derived from a mortgage, given its conditions.
 
-This document defines the **MVP**: the Mortgage module plus the application stack. Sections marked as future are out of scope.
+This document defines the **MVP**: the Mortgage module plus the application stack, and the Investing module. Sections marked as future are out of scope.
 
 ## Rubit Finance Mortgage module (MVP)
 
@@ -17,7 +17,7 @@ It will help the user make decisions about future mortgage amortizations, cancel
 ### Restrictions or limitations
 
 * Variable mortgages won't show all the real data of the mortgage, as the app can only make an estimation.
-* It won't have any integration with external APIs, so all data will be computed with financial maths.
+* The mortgage module won't have any integration with external APIs, so all its data will be computed with financial maths.
 * It will only consider the French amortization system.
 * Amounts are in EUR. The UI is in English only (i18n is set up so other languages can be added later).
 
@@ -167,7 +167,71 @@ Future definition.
 
 ## Rubit Finance investing module
 
-Future definition.
+This module shows the current value, in euros, of the assets the user holds on the stock market.
+
+### Objective
+
+Give the user a single view of their investment portfolio valued with real market data: how much each position is worth today in EUR, how much it moved today, and how much of the portfolio it represents.
+
+### Restrictions or limitations
+
+* Market data comes from Yahoo Finance through the [`yfinance`](https://github.com/ranaroussi/yfinance) package. It is unofficial, it may be delayed (typically 15 minutes for stocks) and it is meant for personal use. The module needs internet access to show fresh prices.
+* Only stocks, ETFs, mutual funds and crypto can be added (Yahoo quote types `EQUITY`, `ETF`, `MUTUALFUND` and `CRYPTOCURRENCY`).
+* The portfolio only stores the number of shares of each asset: no purchase price, transactions, dividends or returns since purchase.
+* Values are shown in EUR. Assets quoted in other currencies are converted with Yahoo's exchange rates.
+
+### Details
+
+#### Holdings
+
+The user adds an asset by searching Yahoo Finance by name or ticker and picking one of the results (each one shows its name, ticker, exchange and type), then enters the number of shares they hold.
+
+| Field  | Default value | Additional info                                              |
+|--------|---------------|--------------------------------------------------------------|
+| Asset  |               | Required. Picked from the search results.                    |
+| Shares |               | Required. > 0, fractional with up to 6 decimals.             |
+
+Rules:
+
+* Each asset appears once. Adding an asset that is already held is rejected; edit the existing row's shares instead.
+* When an asset is added, its current price is fetched to confirm it has market data; its name, exchange, type and currency are stored with it.
+* From the main page the user can change the number of shares of an asset, or remove it (after a confirmation).
+
+#### Main page
+
+Headline figures:
+
+* Total portfolio value (EUR).
+* Daily change of the portfolio, in EUR and %.
+
+A table with one row per asset, sorted by value in EUR (largest first) and sortable by any column:
+
+* Asset: name, ticker and exchange.
+* Shares.
+* Price per share, in the asset's own currency.
+* Value (EUR).
+* Daily change, in EUR and %.
+* Weight: the asset's share of the total portfolio value, in %.
+
+#### Calculations
+
+Notation: for an asset quoted in currency `C`, `fx` is the number of units of `C` per 1 EUR (Yahoo symbol `EURC=X`; `fx = 1` for EUR), and `fx_prev` its previous close.
+
+* Prices quoted in minor units (`GBp`, `ZAc`, `ILA`) are divided by 100 and treated as the major currency (`GBP`, `ZAR`, `ILS`).
+* **Value (EUR)** = shares · price / fx.
+* **Previous value (EUR)** = shares · previous close / fx_prev.
+* **Daily change (EUR)** = value − previous value. It includes the exchange-rate move of the day.
+* **Daily change (%)** = daily change / previous value · 100.
+* **Total value** = sum of the values. The portfolio daily change and % are computed the same way from the sums.
+* **Weight** = value / total value · 100.
+
+Money is computed with `Decimal` at full precision and rounded to 2 decimals (half-up) when shown; percentages are rounded to 2 decimals.
+
+#### Market data freshness
+
+* Prices and exchange rates are cached in memory for 15 minutes.
+* The last price fetched for every asset and exchange rate is stored in the database. When Yahoo can't be reached, the page shows the last known values, marked as stale with the time they were fetched.
+* An asset that has never had a price shows `—`, is left out of the total and the weights, and the page says the total is incomplete.
 
 ## Rubit Finance savings module
 
@@ -185,8 +249,9 @@ Nuxt 4 SPA  ──REST/JSON──▶  FastAPI  ──▶  SQLite
 ```
 
 * All finance maths lives in a pure-Python domain package in the API, with no framework dependencies, so it can be unit-tested in isolation.
+* Market data (Yahoo Finance through `yfinance`) sits behind a `MarketDataProvider` interface in a `market` package, so the rest of the API, and the tests, never depend on the network.
 * Layers are kept separate (SOLID): `domain` (calculations and models), `persistence` (repository over SQLite), `api` (HTTP routers and schemas).
-* The mortgage inputs are what gets stored. Derived data (payment, amortization table, totals) is computed on request.
+* The mortgage inputs are what gets stored. Derived data (payment, amortization table, totals) is computed on request. Likewise, only the holdings (asset and shares) and the last known market prices are stored; valuations are computed on request.
 * The SQLite database file lives in the OS app-data directory (for example with `platformdirs`).
 
 ### Repository layout
@@ -198,8 +263,9 @@ rubit-finance/
 ├── api/                  # FastAPI backend
 │   ├── pyproject.toml
 │   ├── src/rubit/
-│   │   ├── domain/       # mortgage maths, pure Python
-│   │   ├── persistence/  # SQLModel models + repository
+│   │   ├── domain/       # mortgage and portfolio maths, pure Python
+│   │   ├── market/       # market data: provider interface, Yahoo Finance, price cache
+│   │   ├── persistence/  # SQLModel models + repositories
 │   │   └── api/          # FastAPI app, routers, schemas
 │   └── tests/
 ├── web/                  # Nuxt frontend
@@ -224,6 +290,11 @@ Endpoints:
 | GET    | `/api/mortgages/compare?ids=1,2,…` | Comparison rows for the selected mortgages.               |
 | PUT    | `/api/mortgages/{id}/amortizations/{period}` | Create or replace the early amortization of a period. |
 | DELETE | `/api/mortgages/{id}/amortizations/{period}` | Delete the early amortization of a period.   |
+| GET    | `/api/investments`                 | Portfolio valuation: totals and one row per holding.      |
+| GET    | `/api/investments/search?q=…`      | Search Yahoo Finance for assets that can be added.        |
+| POST   | `/api/investments/holdings`        | Add a holding (asset symbol and shares).                  |
+| PUT    | `/api/investments/holdings/{id}`   | Change the number of shares of a holding.                 |
+| DELETE | `/api/investments/holdings/{id}`   | Remove a holding.                                         |
 
 * Decimal amounts are serialized as strings to avoid losing precision.
 * The OpenAPI schema is used to generate the TypeScript types for the frontend (`openapi-typescript`).
@@ -252,6 +323,7 @@ Pages:
 | `/mortgages/[id]`       | Single mortgage view.                            |
 | `/mortgages/[id]/edit`  | Edit form.                                       |
 | `/compare`              | Select mortgages and show the comparison table.  |
+| `/investments`          | Portfolio: holdings valued in EUR; add, edit and remove holdings. |
 
 * Amounts are formatted with `Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' })`.
 

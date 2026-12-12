@@ -4,6 +4,75 @@
  */
 
 export interface paths {
+    "/api/investments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Portfolio */
+        get: operations["get_portfolio_api_investments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Holding */
+        post: operations["create_holding_api_investments_holdings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/holdings/{holding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Holding */
+        put: operations["update_holding_api_investments_holdings__holding_id__put"];
+        post?: never;
+        /** Delete Holding */
+        delete: operations["delete_holding_api_investments_holdings__holding_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Assets */
+        get: operations["search_assets_api_investments_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mortgages": {
         parameters: {
             query?: never;
@@ -134,6 +203,22 @@ export interface components {
          * @enum {string}
          */
         AmortizationType: "capital" | "periods";
+        /** AssetMatchOut */
+        AssetMatchOut: {
+            /** Exchange */
+            exchange: string;
+            /** Name */
+            name: string;
+            /** Symbol */
+            symbol: string;
+            type: components["schemas"]["AssetType"];
+        };
+        /**
+         * AssetType
+         * @description The kinds of asset that can be held, named after Yahoo's quote types.
+         * @enum {string}
+         */
+        AssetType: "EQUITY" | "ETF" | "MUTUALFUND" | "CRYPTOCURRENCY";
         /** ComparisonOut */
         ComparisonOut: {
             /** Mortgages */
@@ -143,6 +228,50 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HoldingIn */
+        HoldingIn: {
+            /** Shares */
+            shares: number | string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** HoldingOut */
+        HoldingOut: {
+            /** Change Eur */
+            change_eur: string | null;
+            /** Change Pct */
+            change_pct: string | null;
+            /** Currency */
+            currency: string;
+            /** Exchange */
+            exchange: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Previous Close */
+            previous_close: string | null;
+            /** Price */
+            price: string | null;
+            /** Price As Of */
+            price_as_of: string | null;
+            /** Shares */
+            shares: string;
+            /** Stale */
+            stale: boolean;
+            /** Symbol */
+            symbol: string;
+            type: components["schemas"]["AssetType"];
+            /** Value Eur */
+            value_eur: string | null;
+            /** Weight Pct */
+            weight_pct: string | null;
+        };
+        /** HoldingUpdateIn */
+        HoldingUpdateIn: {
+            /** Shares */
+            shares: number | string;
         };
         /** LoanMortgageIn */
         LoanMortgageIn: {
@@ -268,6 +397,23 @@ export interface components {
          * @enum {string}
          */
         PaymentFrequency: "monthly" | "annual";
+        /** PortfolioOut */
+        PortfolioOut: {
+            /** As Of */
+            as_of: string | null;
+            /** Change Eur */
+            change_eur: string | null;
+            /** Change Pct */
+            change_pct: string | null;
+            /** Holdings */
+            holdings: components["schemas"]["HoldingOut"][];
+            /** Incomplete */
+            incomplete: boolean;
+            /** Stale */
+            stale: boolean;
+            /** Total Eur */
+            total_eur: string;
+        };
         /** PurchaseMortgageIn */
         PurchaseMortgageIn: {
             /** @default monthly */
@@ -320,6 +466,155 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_portfolio_api_investments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+        };
+    };
+    create_holding_api_investments_holdings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_holding_api_investments_holdings__holding_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_holding_api_investments_holdings__holding_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_assets_api_investments_search_get: {
+        parameters: {
+            query: {
+                /** @description Name or ticker */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMatchOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_mortgages_api_mortgages_get: {
         parameters: {
             query?: never;

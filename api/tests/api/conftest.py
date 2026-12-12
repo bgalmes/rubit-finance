@@ -3,14 +3,23 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fakes import FakeMarketData
 from fastapi.testclient import TestClient
 
 from rubit.api.app import Settings, create_app
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
-    app = create_app(Settings(db_path=tmp_path / "data" / "rubit.db", web_dir=None))
+def market_data() -> FakeMarketData:
+    return FakeMarketData()
+
+
+@pytest.fixture
+def client(tmp_path: Path, market_data: FakeMarketData) -> Iterator[TestClient]:
+    settings = Settings(
+        db_path=tmp_path / "data" / "rubit.db", web_dir=None, market_data=market_data
+    )
+    app = create_app(settings)
     with TestClient(app) as test_client:
         yield test_client
 
