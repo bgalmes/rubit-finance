@@ -6,8 +6,9 @@ scope. Modules:
 - **Mortgages** (French amortization): enter a mortgage's conditions, see the
   full amortization schedule, plan early amortizations, and compare several
   loans side by side.
-- **Investments**: add the stocks, ETFs, funds and crypto you hold, with the
-  number of shares, and see what each position is worth in euros today. Prices
+- **Investments**: record the buy and sell orders of the stocks, ETFs, funds and
+  crypto you trade, and see what each position is worth in euros today, what it
+  cost and its unrealized gain. Prices
   come from Yahoo Finance (through `yfinance`), so this module needs internet
   access; when Yahoo can't be reached it shows the last known prices.
 

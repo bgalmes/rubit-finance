@@ -1,42 +1,30 @@
 <script setup lang="ts">
-import type { Holding } from '~/types/api'
-import { holdingFormToPayload, holdingFormToUpdate, type HoldingFormState } from '~/utils/holding-form'
+import type { Holding, OrderSide } from '~/types/api'
+import { orderFormToPayload, type OrderFormState } from '~/utils/order-form'
 
 const { t } = useI18n()
 const api = useInvestmentsApi()
 const { data: portfolio, status, error, refresh } = await useAsyncData('portfolio', api.portfolio)
 
 const modalOpen = ref(false)
-const editing = ref<Holding | null>(null)
+const side = ref<OrderSide>('buy')
+const symbol = ref<string | null>(null)
 
-function openAdd() {
-  editing.value = null
+function openOrder(newSide: OrderSide, holding: Holding | null = null) {
+  side.value = newSide
+  symbol.value = holding?.symbol ?? null
   modalOpen.value = true
 }
 
-function openEdit(holding: Holding) {
-  editing.value = holding
-  modalOpen.value = true
-}
-
-async function save(state: HoldingFormState) {
-  if (editing.value) await api.update(editing.value.id, holdingFormToUpdate(state))
-  else await api.create(holdingFormToPayload(state))
+async function save(state: OrderFormState) {
+  await api.createOrder(orderFormToPayload(state))
   await refresh()
 }
 
-async function remove(holding: Holding) {
-  if (!window.confirm(t('investments.deleteConfirm', { name: holding.name }))) return
-  await api.remove(holding.id)
-  await refresh()
-}
-
-const changeClass = computed(() =>
-  ({ '-1': 'text-error', '0': 'text-muted', '1': 'text-success' })[
-    changeSign(portfolio.value?.change_eur)
-  ],
-)
-const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
+const signClass = (value: string | null | undefined) =>
+  ({ '-1': 'text-error', '0': 'text-muted', '1': 'text-success' })[changeSign(value)]
+const holdings = computed(() => portfolio.value?.holdings ?? [])
+const hasHoldings = computed(() => holdings.value.length > 0)
 </script>
 
 <template>
@@ -45,7 +33,7 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
       <h1 class="text-2xl font-semibold">
         {{ t('investments.title') }}
       </h1>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <UButton
           icon="i-lucide-refresh-cw"
           color="neutral"
@@ -54,7 +42,22 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
           :loading="status === 'pending'"
           @click="refresh()"
         />
-        <UButton icon="i-lucide-plus" :label="t('investments.add')" @click="openAdd" />
+        <UButton
+          icon="i-lucide-list"
+          color="neutral"
+          variant="outline"
+          :label="t('investments.orders.title')"
+          to="/investments/orders"
+        />
+        <UButton
+          icon="i-lucide-minus"
+          color="neutral"
+          variant="outline"
+          :label="t('investments.sell')"
+          :disabled="!hasHoldings"
+          @click="openOrder('sell')"
+        />
+        <UButton icon="i-lucide-plus" :label="t('investments.buy')" @click="openOrder('buy')" />
       </div>
     </div>
 
@@ -66,7 +69,7 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
     />
 
     <template v-if="portfolio">
-      <div v-if="hasHoldings" class="grid gap-4 sm:grid-cols-2">
+      <div v-if="hasHoldings" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <UCard>
           <div class="text-sm text-muted">
             {{ t('investments.total') }}
@@ -79,9 +82,34 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
           <div class="text-sm text-muted">
             {{ t('investments.dailyChange') }}
           </div>
-          <div class="text-3xl font-semibold tabular-nums" :class="changeClass" data-testid="change">
+          <div
+            class="text-3xl font-semibold tabular-nums"
+            :class="signClass(portfolio.change_eur)"
+            data-testid="change"
+          >
             {{ formatSignedEUR(portfolio.change_eur) }}
             <span class="text-lg">({{ formatSignedPercent(portfolio.change_pct) }})</span>
+          </div>
+        </UCard>
+        <UCard>
+          <div class="text-sm text-muted">
+            {{ t('investments.invested') }}
+          </div>
+          <div class="text-3xl font-semibold tabular-nums" data-testid="invested">
+            {{ formatEUR(portfolio.invested_eur) }}
+          </div>
+        </UCard>
+        <UCard>
+          <div class="text-sm text-muted">
+            {{ t('investments.pnl') }}
+          </div>
+          <div
+            class="text-3xl font-semibold tabular-nums"
+            :class="signClass(portfolio.pnl_eur)"
+            data-testid="pnl"
+          >
+            {{ formatSignedEUR(portfolio.pnl_eur) }}
+            <span class="text-lg">({{ formatSignedPercent(portfolio.pnl_pct) }})</span>
           </div>
         </UCard>
       </div>
@@ -102,10 +130,9 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
       />
 
       <HoldingsTable
-        :holdings="portfolio.holdings"
+        :holdings="holdings"
         :loading="status === 'pending'"
-        @edit="openEdit"
-        @remove="remove"
+        @sell="holding => openOrder('sell', holding)"
       />
 
       <p v-if="hasHoldings && !portfolio.stale && portfolio.as_of" class="text-xs text-muted">
@@ -113,10 +140,15 @@ const hasHoldings = computed(() => (portfolio.value?.holdings.length ?? 0) > 0)
       </p>
     </template>
 
-    <HoldingModal
+    <OrderModal
       v-model:open="modalOpen"
-      :holding="editing"
+      :order="null"
+      :side="side"
+      :symbol="symbol"
+      :holdings="holdings"
       :search="api.search"
+      :quote="api.quote"
+      :fx-rate="api.fxRate"
       :save="save"
     />
   </div>

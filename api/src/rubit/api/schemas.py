@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from rubit.domain import AmortizationType, AssetType, PaymentFrequency
+from rubit.domain import AmortizationType, AssetType, OrderSide, PaymentFrequency
 from rubit.domain.mortgage import MAX_TIN, MAX_YEARS, MIN_YEARS
 from rubit.persistence import MortgageMode
 
@@ -119,14 +119,34 @@ class ComparisonOut(BaseModel):
 
 
 Shares = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6)]
+Price = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8)]
+FxRate = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8)]
 
 
-class HoldingIn(BaseModel):
+class OrderUpdateIn(BaseModel):
+    """An order's editable fields."""
+
     model_config = ConfigDict(extra="forbid")
 
+    date: dt.date
+    price: Price
+    """Per share, in the asset's currency (the major unit: ``GBP`` for ``GBp`` quotes)."""
+    fx_rate: FxRate
+    """Units of the asset's currency per 1 EUR on ``date``; 1 for EUR assets."""
+    shares: Shares
+
+    @field_validator("date")
+    @classmethod
+    def not_in_the_future(cls, value: dt.date) -> dt.date:
+        if value > dt.date.today():
+            raise ValueError("The date can't be in the future")
+        return value
+
+
+class OrderIn(OrderUpdateIn):
     symbol: str = Field(min_length=1, max_length=32)
     """A Yahoo Finance symbol, as returned by the search."""
-    shares: Shares
+    side: OrderSide
 
     @field_validator("symbol")
     @classmethod
@@ -134,10 +154,35 @@ class HoldingIn(BaseModel):
         return value.strip().upper()
 
 
-class HoldingUpdateIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class OrderOut(BaseModel):
+    id: int
+    symbol: str
+    name: str
+    type: AssetType
+    side: OrderSide
+    date: dt.date
+    shares: Decimal
+    price: Decimal
+    currency: str
+    """The currency ``price`` is in (the major unit)."""
+    fx_rate: Decimal
+    value_eur: Decimal
+    """shares · price / fx_rate, rounded to cents."""
 
-    shares: Shares
+
+class QuoteOut(BaseModel):
+    symbol: str
+    currency: str
+    """The major unit: ``GBP`` for assets quoted in ``GBp``."""
+    price: Decimal
+    stale: bool
+
+
+class FxRateOut(BaseModel):
+    currency: str
+    date: dt.date
+    rate: Decimal
+    """Units of ``currency`` per 1 EUR."""
 
 
 class AssetMatchOut(BaseModel):
@@ -148,7 +193,6 @@ class AssetMatchOut(BaseModel):
 
 
 class HoldingOut(BaseModel):
-    id: int
     symbol: str
     name: str
     exchange: str
@@ -162,6 +206,13 @@ class HoldingOut(BaseModel):
     change_eur: Decimal | None
     change_pct: Decimal | None
     weight_pct: Decimal | None
+    avg_price: Decimal
+    """Average buy price per share, in ``currency``."""
+    invested_eur: Decimal
+    """What the shares held cost, at the weighted average."""
+    pnl_eur: Decimal | None
+    """Unrealized gain: value − invested."""
+    pnl_pct: Decimal | None
     price_as_of: dt.datetime | None
     """When the price was fetched."""
     stale: bool
@@ -172,6 +223,10 @@ class PortfolioOut(BaseModel):
     total_eur: Decimal
     change_eur: Decimal | None
     change_pct: Decimal | None
+    invested_eur: Decimal
+    pnl_eur: Decimal | None
+    """Unrealized gain of the holdings that have a price."""
+    pnl_pct: Decimal | None
     incomplete: bool
     """Some holding has no price and is left out of the total and the weights."""
     stale: bool

@@ -21,24 +21,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/investments/holdings": {
+    "/api/investments/fx": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Fx Rate
+         * @description The EUR exchange rate of ``currency`` on ``date``, to pre-fill an order's rate.
+         */
+        get: operations["get_fx_rate_api_investments_fx_get"];
         put?: never;
-        /** Create Holding */
-        post: operations["create_holding_api_investments_holdings_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/investments/holdings/{holding_id}": {
+    "/api/investments/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Orders
+         * @description Orders, newest first.
+         */
+        get: operations["list_orders_api_investments_orders_get"];
+        put?: never;
+        /** Create Order */
+        post: operations["create_order_api_investments_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/orders/{order_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -46,11 +70,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update Holding */
-        put: operations["update_holding_api_investments_holdings__holding_id__put"];
+        /** Update Order */
+        put: operations["update_order_api_investments_orders__order_id__put"];
         post?: never;
-        /** Delete Holding */
-        delete: operations["delete_holding_api_investments_holdings__holding_id__delete"];
+        /** Delete Order */
+        delete: operations["delete_order_api_investments_orders__order_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quote
+         * @description An asset's currency and latest price, to fill in an order.
+         */
+        get: operations["get_quote_api_investments_quote_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -224,20 +268,27 @@ export interface components {
             /** Mortgages */
             mortgages: components["schemas"]["MortgageOut"][];
         };
+        /** FxRateOut */
+        FxRateOut: {
+            /** Currency */
+            currency: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Rate */
+            rate: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HoldingIn */
-        HoldingIn: {
-            /** Shares */
-            shares: number | string;
-            /** Symbol */
-            symbol: string;
-        };
         /** HoldingOut */
         HoldingOut: {
+            /** Avg Price */
+            avg_price: string;
             /** Change Eur */
             change_eur: string | null;
             /** Change Pct */
@@ -246,10 +297,14 @@ export interface components {
             currency: string;
             /** Exchange */
             exchange: string;
-            /** Id */
-            id: number;
+            /** Invested Eur */
+            invested_eur: string;
             /** Name */
             name: string;
+            /** Pnl Eur */
+            pnl_eur: string | null;
+            /** Pnl Pct */
+            pnl_pct: string | null;
             /** Previous Close */
             previous_close: string | null;
             /** Price */
@@ -267,11 +322,6 @@ export interface components {
             value_eur: string | null;
             /** Weight Pct */
             weight_pct: string | null;
-        };
-        /** HoldingUpdateIn */
-        HoldingUpdateIn: {
-            /** Shares */
-            shares: number | string;
         };
         /** LoanMortgageIn */
         LoanMortgageIn: {
@@ -392,6 +442,71 @@ export interface components {
             /** Years */
             years: number;
         };
+        /** OrderIn */
+        OrderIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fx Rate */
+            fx_rate: number | string;
+            /** Price */
+            price: number | string;
+            /** Shares */
+            shares: number | string;
+            side: components["schemas"]["OrderSide"];
+            /** Symbol */
+            symbol: string;
+        };
+        /** OrderOut */
+        OrderOut: {
+            /** Currency */
+            currency: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fx Rate */
+            fx_rate: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Price */
+            price: string;
+            /** Shares */
+            shares: string;
+            side: components["schemas"]["OrderSide"];
+            /** Symbol */
+            symbol: string;
+            type: components["schemas"]["AssetType"];
+            /** Value Eur */
+            value_eur: string;
+        };
+        /**
+         * OrderSide
+         * @enum {string}
+         */
+        OrderSide: "buy" | "sell";
+        /**
+         * OrderUpdateIn
+         * @description An order's editable fields.
+         */
+        OrderUpdateIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fx Rate */
+            fx_rate: number | string;
+            /** Price */
+            price: number | string;
+            /** Shares */
+            shares: number | string;
+        };
         /**
          * PaymentFrequency
          * @enum {string}
@@ -409,6 +524,12 @@ export interface components {
             holdings: components["schemas"]["HoldingOut"][];
             /** Incomplete */
             incomplete: boolean;
+            /** Invested Eur */
+            invested_eur: string;
+            /** Pnl Eur */
+            pnl_eur: string | null;
+            /** Pnl Pct */
+            pnl_pct: string | null;
             /** Stale */
             stale: boolean;
             /** Total Eur */
@@ -443,6 +564,17 @@ export interface components {
             tin: number | string;
             /** Years */
             years: number;
+        };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Currency */
+            currency: string;
+            /** Price */
+            price: string;
+            /** Stale */
+            stale: boolean;
+            /** Symbol */
+            symbol: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -486,7 +618,73 @@ export interface operations {
             };
         };
     };
-    create_holding_api_investments_holdings_post: {
+    get_fx_rate_api_investments_fx_get: {
+        parameters: {
+            query: {
+                /** @description e.g. USD or GBp */
+                currency: string;
+                /** @description The day of the rate */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FxRateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_api_investments_orders_get: {
+        parameters: {
+            query?: {
+                /** @description Only this asset */
+                symbol?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_order_api_investments_orders_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -495,7 +693,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HoldingIn"];
+                "application/json": components["schemas"]["OrderIn"];
             };
         };
         responses: {
@@ -505,7 +703,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HoldingOut"];
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description Validation Error */
@@ -519,18 +717,18 @@ export interface operations {
             };
         };
     };
-    update_holding_api_investments_holdings__holding_id__put: {
+    update_order_api_investments_orders__order_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                holding_id: number;
+                order_id: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HoldingUpdateIn"];
+                "application/json": components["schemas"]["OrderUpdateIn"];
             };
         };
         responses: {
@@ -540,7 +738,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HoldingOut"];
+                    "application/json": components["schemas"]["OrderOut"];
                 };
             };
             /** @description Validation Error */
@@ -554,12 +752,12 @@ export interface operations {
             };
         };
     };
-    delete_holding_api_investments_holdings__holding_id__delete: {
+    delete_order_api_investments_orders__order_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                holding_id: number;
+                order_id: number;
             };
             cookie?: never;
         };
@@ -571,6 +769,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quote_api_investments_quote_get: {
+        parameters: {
+            query: {
+                symbol: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOut"];
+                };
             };
             /** @description Validation Error */
             422: {

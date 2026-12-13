@@ -7,8 +7,7 @@ defineProps<{
   loading?: boolean
 }>()
 const emit = defineEmits<{
-  edit: [holding: Holding]
-  remove: [holding: Holding]
+  sell: [holding: Holding]
 }>()
 const { t } = useI18n()
 const UButton = resolveComponent('UButton')
@@ -61,6 +60,20 @@ const columns = computed<TableColumn<Holding>[]>(() => [
     meta: right,
   },
   {
+    id: 'avgPrice',
+    accessorFn: row => Number(row.avg_price),
+    header: t('investments.columns.avgPrice'),
+    cell: ({ row }) => formatMoney(row.original.avg_price, row.original.currency),
+    meta: right,
+  },
+  {
+    id: 'invested',
+    accessorFn: row => Number(row.invested_eur),
+    header: sortableHeader(t('investments.columns.invested')),
+    cell: ({ row }) => formatEUR(row.original.invested_eur),
+    meta: right,
+  },
+  {
     id: 'value',
     accessorFn: row => numeric(row.value_eur),
     header: sortableHeader(t('investments.columns.value')),
@@ -74,6 +87,12 @@ const columns = computed<TableColumn<Holding>[]>(() => [
     meta: right,
   },
   {
+    id: 'pnl',
+    accessorFn: row => numeric(row.pnl_pct),
+    header: sortableHeader(t('investments.columns.pnl')),
+    meta: right,
+  },
+  {
     id: 'weight',
     accessorFn: row => numeric(row.weight_pct),
     header: sortableHeader(t('investments.columns.weight')),
@@ -83,8 +102,8 @@ const columns = computed<TableColumn<Holding>[]>(() => [
   { id: 'actions', header: '' },
 ])
 
-const changeClass = (holding: Holding) =>
-  ({ '-1': 'text-error', '0': 'text-muted', '1': 'text-success' })[changeSign(holding.change_eur)]
+const signClass = (value: string | null) =>
+  ({ '-1': 'text-error', '0': 'text-muted', '1': 'text-success' })[changeSign(value)]
 </script>
 
 <template>
@@ -117,28 +136,37 @@ const changeClass = (holding: Holding) =>
       </div>
     </template>
     <template #change-cell="{ row }">
-      <div :class="changeClass(row.original)" data-cell="change">
+      <div :class="signClass(row.original.change_eur)" data-cell="change">
         <div>{{ formatSignedEUR(row.original.change_eur) }}</div>
         <div class="text-xs">
           {{ formatSignedPercent(row.original.change_pct) }}
         </div>
       </div>
     </template>
+    <template #pnl-cell="{ row }">
+      <div :class="signClass(row.original.pnl_eur)" data-cell="pnl">
+        <div>{{ formatSignedEUR(row.original.pnl_eur) }}</div>
+        <div class="text-xs">
+          {{ formatSignedPercent(row.original.pnl_pct) }}
+        </div>
+      </div>
+    </template>
     <template #actions-cell="{ row }">
       <div class="flex justify-end gap-1">
         <UButton
-          icon="i-lucide-pencil"
           color="neutral"
-          variant="ghost"
-          :aria-label="t('common.edit')"
-          @click="emit('edit', row.original)"
+          variant="outline"
+          size="xs"
+          :label="t('investments.sell')"
+          @click="emit('sell', row.original)"
         />
         <UButton
-          icon="i-lucide-trash-2"
-          color="error"
+          icon="i-lucide-list"
+          color="neutral"
           variant="ghost"
-          :aria-label="t('common.delete')"
-          @click="emit('remove', row.original)"
+          size="xs"
+          :aria-label="t('investments.orders.forAsset', { name: row.original.name })"
+          :to="{ path: '/investments/orders', query: { symbol: row.original.symbol } }"
         />
       </div>
     </template>

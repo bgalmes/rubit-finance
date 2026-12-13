@@ -1,8 +1,10 @@
 import type {
   AssetMatch,
-  Holding,
-  HoldingInput,
-  HoldingUpdateInput,
+  AssetQuote,
+  FxRate,
+  Order,
+  OrderInput,
+  OrderUpdateInput,
   Portfolio,
 } from '~/types/api'
 
@@ -12,10 +14,15 @@ export function useInvestmentsApi() {
   return {
     portfolio: () => $fetch<Portfolio>(BASE),
     search: (q: string) => $fetch<AssetMatch[]>(`${BASE}/search`, { query: { q } }),
-    create: (body: HoldingInput) =>
-      $fetch<Holding>(`${BASE}/holdings`, { method: 'POST', body }),
-    update: (id: number, body: HoldingUpdateInput) =>
-      $fetch<Holding>(`${BASE}/holdings/${id}`, { method: 'PUT', body }),
-    remove: (id: number) => $fetch(`${BASE}/holdings/${id}`, { method: 'DELETE' }),
+    quote: (symbol: string) => $fetch<AssetQuote>(`${BASE}/quote`, { query: { symbol } }),
+    fxRate: (currency: string, date: string) =>
+      $fetch<FxRate>(`${BASE}/fx`, { query: { currency, date } }),
+    orders: (symbol?: string) =>
+      $fetch<Order[]>(`${BASE}/orders`, { query: symbol ? { symbol } : {} }),
+    createOrder: (body: OrderInput) =>
+      $fetch<Order>(`${BASE}/orders`, { method: 'POST', body }),
+    updateOrder: (id: number, body: OrderUpdateInput) =>
+      $fetch<Order>(`${BASE}/orders/${id}`, { method: 'PUT', body }),
+    removeOrder: (id: number) => $fetch(`${BASE}/orders/${id}`, { method: 'DELETE' }),
   }
 }

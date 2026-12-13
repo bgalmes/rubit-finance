@@ -1,4 +1,4 @@
-"""Database models. Only inputs are stored (mortgage conditions, holdings) plus the last known
+"""Database models. Only inputs are stored (mortgage conditions, market orders) plus the last known
 market prices; derived data is computed on request."""
 
 from datetime import UTC, date, datetime
@@ -13,8 +13,9 @@ from rubit.domain import (
     AmortizationType,
     AssetType,
     EarlyAmortization,
-    Holding,
     MortgageConditions,
+    Order,
+    OrderSide,
     PaymentFrequency,
     PurchaseInfo,
     Quote,
@@ -98,10 +99,10 @@ def as_utc(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
-class HoldingRecord(SQLModel, table=True):
-    """The shares held of an asset, with the asset details learnt when it was added."""
+class AssetRecord(SQLModel, table=True):
+    """An asset that has market orders, with the details learnt when it was first added."""
 
-    __tablename__ = "holdings"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
+    __tablename__ = "assets"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
 
     id: int | None = Field(default=None, primary_key=True)
     symbol: str = Field(unique=True)
@@ -110,12 +111,35 @@ class HoldingRecord(SQLModel, table=True):
     type: AssetType
     currency: str
     """As quoted by Yahoo, which may be a minor unit such as ``GBp``."""
-    shares: Decimal = Field(sa_type=DecimalString)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    def to_domain(self) -> Holding:
+
+class OrderRecord(SQLModel, table=True):
+    """A buy or sell market order. ``price`` is in the asset's major currency and
+    ``fx_rate`` is the units of that currency per 1 EUR on ``date``."""
+
+    __tablename__ = "market_orders"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
+
+    id: int | None = Field(default=None, primary_key=True)
+    asset_id: int = Field(foreign_key="assets.id", index=True)
+    side: OrderSide
+    date: date
+    shares: Decimal = Field(sa_type=DecimalString)
+    price: Decimal = Field(sa_type=DecimalString)
+    fx_rate: Decimal = Field(sa_type=DecimalString)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    def to_domain(self, symbol: str) -> Order:
         assert self.id is not None
-        return Holding(id=self.id, symbol=self.symbol, shares=self.shares)
+        return Order(
+            id=self.id,
+            symbol=symbol,
+            side=self.side,
+            date=self.date,
+            shares=self.shares,
+            price=self.price,
+            fx_rate=self.fx_rate,
+        )
 
 
 class PriceRecord(SQLModel, table=True):

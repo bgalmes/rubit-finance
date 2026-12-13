@@ -20,7 +20,15 @@ const nav = computed<NavigationMenuItem[]>(() => [
       { label: t('app.nav.compare'), to: '/compare', icon: 'i-lucide-columns-3' },
     ],
   },
-  { label: t('app.nav.investments'), to: '/investments', icon: 'i-lucide-chart-line' },
+  {
+    label: t('app.nav.investments'),
+    icon: 'i-lucide-chart-line',
+    active: route.path.startsWith('/investments'),
+    children: [
+      { label: t('app.nav.portfolio'), to: '/investments', icon: 'i-lucide-wallet' },
+      { label: t('app.nav.orders'), to: '/investments/orders', icon: 'i-lucide-list' },
+    ],
+  },
 ])
 </script>
 

@@ -1,7 +1,13 @@
+# pandas and yfinance ship without type information.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import pandas as pd
 import pytest
+from yfinance.exceptions import YFPricesMissingError
 
 from rubit.domain import AssetType, Quote
 from rubit.market import MarketDataUnavailable, yahoo
@@ -93,9 +99,30 @@ class FakeFastInfo:
         return 10.0
 
 
+FX_CLOSES = {
+    "EURUSD=X": {"2026-03-05": 1.0761945247650146, "2026-03-06": 1.08, "2026-03-09": 1.09},
+    "EURGBP=X": {"2026-03-05": 0.85},
+}
+
+
 class FakeTicker:
     def __init__(self, symbol: str) -> None:
+        self.symbol = symbol
         self.fast_info = FakeFastInfo(symbol)
+
+    def history(self, start: date, end: date) -> pd.DataFrame:
+        if self.symbol == "EURJPY=X":
+            raise ConnectionError("offline")
+        if self.symbol == "EURCHF=X":
+            raise YFPricesMissingError(self.symbol, "")
+        closes = {
+            pd.Timestamp(day, tz="Europe/London"): close
+            for day, close in FX_CLOSES.get(self.symbol, {}).items()
+            if start <= date.fromisoformat(day) < end
+        }
+        if not closes:
+            return pd.DataFrame()
+        return pd.DataFrame({"Close": list(closes.values())}, index=list(closes))
 
 
 @pytest.fixture(autouse=True)
@@ -125,3 +152,25 @@ def test_quotes_empty() -> None:
 def test_quotes_unavailable() -> None:
     with pytest.raises(MarketDataUnavailable):
         YahooMarketData().quotes(["AAPL", "OFFLINE"])
+
+
+class TestFxRate:
+    def test_eur_needs_no_lookup(self) -> None:
+        assert YahooMarketData().fx_rate("EUR", date(2026, 3, 7)) == Decimal(1)
+
+    def test_close_of_the_day(self) -> None:
+        assert YahooMarketData().fx_rate("USD", date(2026, 3, 5)) == Decimal("1.076195")
+
+    def test_weekend_uses_the_last_close(self) -> None:
+        assert YahooMarketData().fx_rate("USD", date(2026, 3, 8)) == Decimal("1.08")
+
+    def test_minor_unit_uses_major_pair(self) -> None:
+        assert YahooMarketData().fx_rate("GBp", date(2026, 3, 5)) == Decimal("0.85")
+
+    def test_no_data(self) -> None:
+        assert YahooMarketData().fx_rate("USD", date(2020, 1, 1)) is None
+        assert YahooMarketData().fx_rate("CHF", date(2026, 3, 5)) is None
+
+    def test_unavailable(self) -> None:
+        with pytest.raises(MarketDataUnavailable):
+            YahooMarketData().fx_rate("JPY", date(2026, 3, 5))

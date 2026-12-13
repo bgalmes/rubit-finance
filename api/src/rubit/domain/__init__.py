@@ -17,7 +17,16 @@ from rubit.domain.mortgage import (
     stub_interest,
     summarize,
 )
+from rubit.domain.orders import (
+    Order,
+    OrderSide,
+    OversoldError,
+    Position,
+    order_value_eur,
+    replay,
+)
 from rubit.domain.portfolio import (
+    EUR,
     AssetType,
     Holding,
     HoldingValuation,
@@ -30,6 +39,7 @@ from rubit.domain.portfolio import (
 )
 
 __all__ = [
+    "EUR",
     "AmortizationRow",
     "AmortizationType",
     "AssetType",
@@ -39,17 +49,23 @@ __all__ = [
     "MortgageConditions",
     "MortgageSummary",
     "MortgageValidationError",
+    "Order",
+    "OrderSide",
+    "OversoldError",
     "PaymentFrequency",
     "PortfolioValuation",
+    "Position",
     "PurchaseInfo",
     "Quote",
     "amortization_schedule",
     "fx_symbol",
     "major_currency",
     "normalize_quote",
+    "order_value_eur",
     "periodic_payment",
     "periods_to_repay",
     "present_value",
+    "replay",
     "stub_days",
     "stub_interest",
     "summarize",

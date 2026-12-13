@@ -232,6 +232,31 @@
         "title": "ComparisonOut",
         "type": "object"
       },
+      "FxRateOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Rate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "date",
+          "rate"
+        ],
+        "title": "FxRateOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -245,38 +270,13 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
-      "HoldingIn": {
-        "additionalProperties": false,
-        "properties": {
-          "shares": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
-                "type": "string"
-              }
-            ],
-            "title": "Shares"
-          },
-          "symbol": {
-            "maxLength": 32,
-            "minLength": 1,
-            "title": "Symbol",
-            "type": "string"
-          }
-        },
-        "required": [
-          "symbol",
-          "shares"
-        ],
-        "title": "HoldingIn",
-        "type": "object"
-      },
       "HoldingOut": {
         "properties": {
+          "avg_price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Avg Price",
+            "type": "string"
+          },
           "change_eur": {
             "anyOf": [
               {
@@ -309,13 +309,38 @@
             "title": "Exchange",
             "type": "string"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
+          "invested_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Invested Eur",
+            "type": "string"
           },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "pnl_eur": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Eur"
+          },
+          "pnl_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Pct"
           },
           "previous_close": {
             "anyOf": [
@@ -395,7 +420,6 @@
           }
         },
         "required": [
-          "id",
           "symbol",
           "name",
           "exchange",
@@ -408,33 +432,14 @@
           "change_eur",
           "change_pct",
           "weight_pct",
+          "avg_price",
+          "invested_eur",
+          "pnl_eur",
+          "pnl_pct",
           "price_as_of",
           "stale"
         ],
         "title": "HoldingOut",
-        "type": "object"
-      },
-      "HoldingUpdateIn": {
-        "additionalProperties": false,
-        "properties": {
-          "shares": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
-                "type": "string"
-              }
-            ],
-            "title": "Shares"
-          }
-        },
-        "required": [
-          "shares"
-        ],
-        "title": "HoldingUpdateIn",
         "type": "object"
       },
       "LoanMortgageIn": {
@@ -900,6 +905,206 @@
         "title": "MortgageOut",
         "type": "object"
       },
+      "OrderIn": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fx_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Fx Rate"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Shares"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSide"
+          },
+          "symbol": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "price",
+          "fx_rate",
+          "shares",
+          "symbol",
+          "side"
+        ],
+        "title": "OrderIn",
+        "type": "object"
+      },
+      "OrderOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fx_rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fx Rate",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "shares": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shares",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSide"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AssetType"
+          },
+          "value_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value Eur",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "symbol",
+          "name",
+          "type",
+          "side",
+          "date",
+          "shares",
+          "price",
+          "currency",
+          "fx_rate",
+          "value_eur"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
+      "OrderSide": {
+        "enum": [
+          "buy",
+          "sell"
+        ],
+        "title": "OrderSide",
+        "type": "string"
+      },
+      "OrderUpdateIn": {
+        "additionalProperties": false,
+        "description": "An order's editable fields.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fx_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Fx Rate"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Shares"
+          }
+        },
+        "required": [
+          "date",
+          "price",
+          "fx_rate",
+          "shares"
+        ],
+        "title": "OrderUpdateIn",
+        "type": "object"
+      },
       "PaymentFrequency": {
         "enum": [
           "monthly",
@@ -957,6 +1162,35 @@
             "title": "Incomplete",
             "type": "boolean"
           },
+          "invested_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Invested Eur",
+            "type": "string"
+          },
+          "pnl_eur": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Eur"
+          },
+          "pnl_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pnl Pct"
+          },
           "stale": {
             "title": "Stale",
             "type": "boolean"
@@ -971,6 +1205,9 @@
           "total_eur",
           "change_eur",
           "change_pct",
+          "invested_eur",
+          "pnl_eur",
+          "pnl_pct",
           "incomplete",
           "stale",
           "as_of",
@@ -1086,6 +1323,35 @@
         "title": "PurchaseMortgageIn",
         "type": "object"
       },
+      "QuoteOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "currency",
+          "price",
+          "stale"
+        ],
+        "title": "QuoteOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1155,25 +1421,43 @@
         ]
       }
     },
-    "/api/investments/holdings": {
-      "post": {
-        "operationId": "create_holding_api_investments_holdings_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HoldingIn"
-              }
+    "/api/investments/fx": {
+      "get": {
+        "description": "The EUR exchange rate of ``currency`` on ``date``, to pre-fill an order's rate.",
+        "operationId": "get_fx_rate_api_investments_fx_get",
+        "parameters": [
+          {
+            "description": "e.g. USD or GBp",
+            "in": "query",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "description": "e.g. USD or GBp",
+              "maxLength": 3,
+              "minLength": 3,
+              "title": "Currency",
+              "type": "string"
             }
           },
-          "required": true
-        },
+          {
+            "description": "The day of the rate",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "The day of the rate",
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "201": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HoldingOut"
+                  "$ref": "#/components/schemas/FxRateOut"
                 }
               }
             },
@@ -1190,22 +1474,118 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create Holding",
+        "summary": "Get Fx Rate",
         "tags": [
           "investments"
         ]
       }
     },
-    "/api/investments/holdings/{holding_id}": {
+    "/api/investments/orders": {
+      "get": {
+        "description": "Orders, newest first.",
+        "operationId": "list_orders_api_investments_orders_get",
+        "parameters": [
+          {
+            "description": "Only this asset",
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this asset",
+              "title": "Symbol"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response List Orders Api Investments Orders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "investments"
+        ]
+      },
+      "post": {
+        "operationId": "create_order_api_investments_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Order",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/orders/{order_id}": {
       "delete": {
-        "operationId": "delete_holding_api_investments_holdings__holding_id__delete",
+        "operationId": "delete_order_api_investments_orders__order_id__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "holding_id",
+            "name": "order_id",
             "required": true,
             "schema": {
-              "title": "Holding Id",
+              "title": "Order Id",
               "type": "integer"
             }
           }
@@ -1225,20 +1605,20 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete Holding",
+        "summary": "Delete Order",
         "tags": [
           "investments"
         ]
       },
       "put": {
-        "operationId": "update_holding_api_investments_holdings__holding_id__put",
+        "operationId": "update_order_api_investments_orders__order_id__put",
         "parameters": [
           {
             "in": "path",
-            "name": "holding_id",
+            "name": "order_id",
             "required": true,
             "schema": {
-              "title": "Holding Id",
+              "title": "Order Id",
               "type": "integer"
             }
           }
@@ -1247,7 +1627,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/HoldingUpdateIn"
+                "$ref": "#/components/schemas/OrderUpdateIn"
               }
             }
           },
@@ -1258,7 +1638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HoldingOut"
+                  "$ref": "#/components/schemas/OrderOut"
                 }
               }
             },
@@ -1275,7 +1655,52 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Update Holding",
+        "summary": "Update Order",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/quote": {
+      "get": {
+        "description": "An asset's currency and latest price, to fill in an order.",
+        "operationId": "get_quote_api_investments_quote_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Quote",
         "tags": [
           "investments"
         ]

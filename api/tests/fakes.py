@@ -1,6 +1,7 @@
 """Test doubles shared by the test packages."""
 
 from collections.abc import Sequence
+from datetime import date
 from decimal import Decimal
 
 from rubit.domain import AssetType, Quote
@@ -15,6 +16,7 @@ class FakeMarketData:
         self.prices: dict[str, Quote] = {}
         self.down = False
         self.quote_calls: list[list[str]] = []
+        self.fx_rates: dict[tuple[str, date], Decimal] = {}
 
     def add(
         self,
@@ -50,3 +52,10 @@ class FakeMarketData:
             raise MarketDataUnavailable("down")
         self.quote_calls.append(list(symbols))
         return {symbol: self.prices[symbol] for symbol in symbols if symbol in self.prices}
+
+    def fx_rate(self, currency: str, on: date) -> Decimal | None:
+        if self.down:
+            raise MarketDataUnavailable("down")
+        if currency == "EUR":
+            return Decimal(1)
+        return self.fx_rates.get((currency, on))

@@ -50,11 +50,11 @@ class Quote:
 
 @dataclass(frozen=True, slots=True)
 class Holding:
-    """The shares held of one asset."""
+    """The shares held of one asset and what they cost in EUR."""
 
-    id: int
     symbol: str
     shares: Decimal
+    cost_eur: Decimal = ZERO
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +67,10 @@ class HoldingValuation:
     change_eur: Decimal | None
     change_pct: Decimal | None
     weight_pct: Decimal | None
+    cost_eur: Decimal
+    pnl_eur: Decimal | None
+    """Unrealized gain: value − cost."""
+    pnl_pct: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +78,11 @@ class PortfolioValuation:
     total_eur: Decimal
     change_eur: Decimal | None
     change_pct: Decimal | None
+    invested_eur: Decimal
+    """What the holdings cost, all of them."""
+    pnl_eur: Decimal | None
+    """Unrealized gain of the holdings that have a value."""
+    pnl_pct: Decimal | None
     incomplete: bool
     """Some holding couldn't be valued and is left out of the totals and weights."""
     holdings: list[HoldingValuation]
@@ -144,6 +153,7 @@ def _sort_key(valuation: HoldingValuation) -> tuple[bool, Decimal, str]:
 
 def value_portfolio(holdings: Iterable[Holding], quotes: Mapping[str, Quote]) -> PortfolioValuation:
     """Value ``holdings`` in EUR. ``quotes`` holds the assets' and the FX pairs' quotes."""
+    holdings = list(holdings)
     raws = [(holding, _raw_value(holding, quotes)) for holding in holdings]
     total = sum((raw.value for _, raw in raws if raw.value is not None), ZERO)
     # The portfolio change only counts holdings with both today's and yesterday's value.
@@ -155,11 +165,16 @@ def value_portfolio(holdings: Iterable[Holding], quotes: Mapping[str, Quote]) ->
     previous_total = sum((previous for _, previous in with_change), ZERO)
     change_total = sum((value for value, _ in with_change), ZERO) - previous_total
 
+    valued = [(holding.cost_eur, raw.value) for holding, raw in raws if raw.value is not None]
+    valued_cost = sum((cost for cost, _ in valued), ZERO)
+    pnl_total = sum((value for _, value in valued), ZERO) - valued_cost
+
     valuations: list[HoldingValuation] = []
     for holding, raw in raws:
         change = None
         if raw.value is not None and raw.previous is not None:
             change = raw.value - raw.previous
+        pnl = None if raw.value is None else raw.value - holding.cost_eur
         valuations.append(
             HoldingValuation(
                 holding=holding,
@@ -171,6 +186,9 @@ def value_portfolio(holdings: Iterable[Holding], quotes: Mapping[str, Quote]) ->
                 if change is None or raw.previous is None
                 else _percent(change, raw.previous),
                 weight_pct=None if raw.value is None else _percent(raw.value, total),
+                cost_eur=round_cents(holding.cost_eur),
+                pnl_eur=None if pnl is None else round_cents(pnl),
+                pnl_pct=None if pnl is None else _percent(pnl, holding.cost_eur),
             )
         )
     valuations.sort(key=_sort_key)
@@ -179,6 +197,9 @@ def value_portfolio(holdings: Iterable[Holding], quotes: Mapping[str, Quote]) ->
         total_eur=round_cents(total),
         change_eur=round_cents(change_total) if with_change else None,
         change_pct=_percent(change_total, previous_total) if with_change else None,
+        invested_eur=round_cents(sum((holding.cost_eur for holding in holdings), ZERO)),
+        pnl_eur=round_cents(pnl_total) if valued else None,
+        pnl_pct=_percent(pnl_total, valued_cost) if valued else None,
         incomplete=any(raw.value is None for _, raw in raws),
         holdings=valuations,
     )

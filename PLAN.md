@@ -167,35 +167,39 @@ Future definition.
 
 ## Rubit Finance investing module
 
-This module shows the current value, in euros, of the assets the user holds on the stock market.
+This module keeps the user's stock market orders and shows the current value, in euros, of the assets they hold.
 
 ### Objective
 
-Give the user a single view of their investment portfolio valued with real market data: how much each position is worth today in EUR, how much it moved today, and how much of the portfolio it represents.
+Give the user a single view of their investment portfolio valued with real market data: how much each position is worth today in EUR, how much it moved today, what it cost and how much it has gained, and how much of the portfolio it represents.
 
 ### Restrictions or limitations
 
 * Market data comes from Yahoo Finance through the [`yfinance`](https://github.com/ranaroussi/yfinance) package. It is unofficial, it may be delayed (typically 15 minutes for stocks) and it is meant for personal use. The module needs internet access to show fresh prices.
-* Only stocks, ETFs, mutual funds and crypto can be added (Yahoo quote types `EQUITY`, `ETF`, `MUTUALFUND` and `CRYPTOCURRENCY`).
-* The portfolio only stores the number of shares of each asset: no purchase price, transactions, dividends or returns since purchase.
+* Only stocks, ETFs, mutual funds and crypto can be traded (Yahoo quote types `EQUITY`, `ETF`, `MUTUALFUND` and `CRYPTOCURRENCY`).
+* The portfolio is built from buy and sell market orders. It doesn't track fees, dividends or realized gains.
 * Values are shown in EUR. Assets quoted in other currencies are converted with Yahoo's exchange rates.
 
 ### Details
 
-#### Holdings
+#### Market orders
 
-The user adds an asset by searching Yahoo Finance by name or ticker and picking one of the results (each one shows its name, ticker, exchange and type), then enters the number of shares they hold.
+The user records the **buy** and **sell** orders they placed with their broker. What they hold of each asset is computed from these orders.
 
-| Field  | Default value | Additional info                                              |
-|--------|---------------|--------------------------------------------------------------|
-| Asset  |               | Required. Picked from the search results.                    |
-| Shares |               | Required. > 0, fractional with up to 6 decimals.             |
+| Field         | Default value | Additional info                                              |
+|---------------|---------------|--------------------------------------------------------------|
+| Asset         |               | Required. Buy: picked from a Yahoo Finance search by name or ticker (each result shows its name, ticker, exchange and type). Sell: picked from the assets held. |
+| Date          | Today         | Required. Can't be in the future.                            |
+| Price         | Latest price  | Required. > 0, per share, in the asset's currency (the major unit: `GBP` for assets quoted in `GBp`). |
+| Shares        |               | Required. > 0, fractional with up to 6 decimals.             |
+| Exchange rate | Rate of the date | Required for non-EUR assets: units of the asset's currency per 1 EUR on the order date. Pre-filled with Yahoo's close of that day (or the last day before it) and editable, to match the broker's rate. 1 for EUR assets. |
 
 Rules:
 
-* Each asset appears once. Adding an asset that is already held is rejected; edit the existing row's shares instead.
-* When an asset is added, its current price is fetched to confirm it has market data; its name, exchange, type and currency are stored with it.
-* From the main page the user can change the number of shares of an asset, or remove it (after a confirmation).
+* When an asset is bought for the first time, its current price is fetched to confirm it has market data; its name, exchange, type and currency are stored with it.
+* Orders are applied by date; on the same date buys go before sells. A sell can't take more shares than are held at its date: creating, editing or deleting an order that would leave any sell short is rejected with a message naming that sell.
+* The orders page lists every order, newest first, and can be filtered by asset. From it the user edits an order (date, price, shares and rate; not its asset or side) or deletes it, after a confirmation.
+* An asset that is sold out leaves the main page; its orders stay in the list. An asset whose orders are all deleted is forgotten.
 
 #### Main page
 
@@ -203,26 +207,39 @@ Headline figures:
 
 * Total portfolio value (EUR).
 * Daily change of the portfolio, in EUR and %.
+* Invested: what the shares held cost (EUR).
+* Unrealized gain, in EUR and %.
 
-A table with one row per asset, sorted by value in EUR (largest first) and sortable by any column:
+A table with one row per asset held, sorted by value in EUR (largest first) and sortable:
 
 * Asset: name, ticker and exchange.
 * Shares.
 * Price per share, in the asset's own currency.
+* Average buy price, in the asset's own currency.
+* Invested (EUR).
 * Value (EUR).
 * Daily change, in EUR and %.
+* Unrealized gain, in EUR and %.
 * Weight: the asset's share of the total portfolio value, in %.
+
+From the page the user places a buy or a sell, sells a held asset from its row, and opens the orders of an asset.
 
 #### Calculations
 
-Notation: for an asset quoted in currency `C`, `fx` is the number of units of `C` per 1 EUR (Yahoo symbol `EURC=X`; `fx = 1` for EUR), and `fx_prev` its previous close.
+Notation: for an asset quoted in currency `C`, `fx` is the number of units of `C` per 1 EUR (Yahoo symbol `EURC=X`; `fx = 1` for EUR), and `fx_prev` its previous close. An order's own rate is `rate`.
 
 * Prices quoted in minor units (`GBp`, `ZAc`, `ILA`) are divided by 100 and treated as the major currency (`GBP`, `ZAR`, `ILS`).
+* **Position**, replaying the orders of an asset by date at the **weighted average cost**:
+  * A buy adds its shares, `shares · price` to the native cost and `shares · price / rate` to the EUR cost.
+  * A sell takes away its shares and the same fraction of both costs, so the average price doesn't change.
+* **Average buy price** = native cost / shares. **Invested** = EUR cost.
+* **Order value (EUR)** = shares · price / rate.
 * **Value (EUR)** = shares · price / fx.
 * **Previous value (EUR)** = shares · previous close / fx_prev.
 * **Daily change (EUR)** = value − previous value. It includes the exchange-rate move of the day.
 * **Daily change (%)** = daily change / previous value · 100.
-* **Total value** = sum of the values. The portfolio daily change and % are computed the same way from the sums.
+* **Unrealized gain (EUR)** = value − invested; **(%)** = gain / invested · 100. It includes the exchange-rate move since each buy.
+* **Total value** = sum of the values. The portfolio daily change and unrealized gain, and their %, are computed the same way from the sums (the gain only over assets that have a value). The total invested includes every asset held.
 * **Weight** = value / total value · 100.
 
 Money is computed with `Decimal` at full precision and rounded to 2 decimals (half-up) when shown; percentages are rounded to 2 decimals.
@@ -251,7 +268,7 @@ Nuxt 4 SPA  ──REST/JSON──▶  FastAPI  ──▶  SQLite
 * All finance maths lives in a pure-Python domain package in the API, with no framework dependencies, so it can be unit-tested in isolation.
 * Market data (Yahoo Finance through `yfinance`) sits behind a `MarketDataProvider` interface in a `market` package, so the rest of the API, and the tests, never depend on the network.
 * Layers are kept separate (SOLID): `domain` (calculations and models), `persistence` (repository over SQLite), `api` (HTTP routers and schemas).
-* The mortgage inputs are what gets stored. Derived data (payment, amortization table, totals) is computed on request. Likewise, only the holdings (asset and shares) and the last known market prices are stored; valuations are computed on request.
+* The mortgage inputs are what gets stored. Derived data (payment, amortization table, totals) is computed on request. Likewise, only the market orders (with their assets) and the last known market prices are stored; positions and valuations are computed on request.
 * The SQLite database file lives in the OS app-data directory (for example with `platformdirs`).
 
 ### Repository layout
@@ -290,11 +307,14 @@ Endpoints:
 | GET    | `/api/mortgages/compare?ids=1,2,…` | Comparison rows for the selected mortgages.               |
 | PUT    | `/api/mortgages/{id}/amortizations/{period}` | Create or replace the early amortization of a period. |
 | DELETE | `/api/mortgages/{id}/amortizations/{period}` | Delete the early amortization of a period.   |
-| GET    | `/api/investments`                 | Portfolio valuation: totals and one row per holding.      |
-| GET    | `/api/investments/search?q=…`      | Search Yahoo Finance for assets that can be added.        |
-| POST   | `/api/investments/holdings`        | Add a holding (asset symbol and shares).                  |
-| PUT    | `/api/investments/holdings/{id}`   | Change the number of shares of a holding.                 |
-| DELETE | `/api/investments/holdings/{id}`   | Remove a holding.                                         |
+| GET    | `/api/investments`                 | Portfolio valuation from the orders: totals and one row per asset held. |
+| GET    | `/api/investments/search?q=…`      | Search Yahoo Finance for assets that can be bought.       |
+| GET    | `/api/investments/quote?symbol=…`  | An asset's currency and latest price, to fill in an order. |
+| GET    | `/api/investments/fx?currency=…&date=…` | The EUR exchange rate of a currency on a date.       |
+| GET    | `/api/investments/orders?symbol=…` | Market orders, newest first; optionally of one asset.     |
+| POST   | `/api/investments/orders`          | Place a buy or sell order.                                |
+| PUT    | `/api/investments/orders/{id}`     | Edit an order's date, price, shares and rate.             |
+| DELETE | `/api/investments/orders/{id}`     | Delete an order.                                          |
 
 * Decimal amounts are serialized as strings to avoid losing precision.
 * The OpenAPI schema is used to generate the TypeScript types for the frontend (`openapi-typescript`).
@@ -323,7 +343,8 @@ Pages:
 | `/mortgages/[id]`       | Single mortgage view.                            |
 | `/mortgages/[id]/edit`  | Edit form.                                       |
 | `/compare`              | Select mortgages and show the comparison table.  |
-| `/investments`          | Portfolio: holdings valued in EUR; add, edit and remove holdings. |
+| `/investments`          | Portfolio: assets held, valued in EUR; buy and sell. |
+| `/investments/orders`   | Market orders: list (filter by asset), edit and delete. |
 
 * Amounts are formatted with `Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' })`.
 

@@ -6,7 +6,9 @@
       "mortgageList": "All mortgages",
       "new": "New mortgage",
       "compare": "Compare",
-      "investments": "Investments"
+      "investments": "Investments",
+      "portfolio": "Portfolio",
+      "orders": "Market orders"
     }
   },
   "common": {
@@ -68,7 +70,9 @@
     "savingsTooHigh": "Must be less than purchase price + initial expenses",
     "wholePositive": "Must be a whole number of 1 or more",
     "aboveBalance": "Must not exceed the outstanding balance",
-    "shareDecimals": "Use at most 6 decimals"
+    "shareDecimals": "Use at most 6 decimals",
+    "notFuture": "Can't be in the future",
+    "priceDecimals": "Use at most 8 decimals"
   },
   "list": {
     "title": "Mortgages",
@@ -156,9 +160,7 @@
   },
   "investments": {
     "title": "Investments",
-    "add": "Add asset",
-    "empty": "No assets yet. Add the stocks, ETFs, funds or crypto you hold to see what they're worth in euros.",
-    "deleteConfirm": "Remove “{name}” from your portfolio?",
+    "empty": "No assets yet. Add a buy order for the stocks, ETFs, funds or crypto you hold to see what they're worth in euros.",
     "total": "Portfolio value",
     "dailyChange": "Today",
     "stale": "Yahoo Finance can't be reached right now. Showing the last known prices, from {time}.",
@@ -167,9 +169,12 @@
     "columns": {
       "asset": "Asset",
       "shares": "Shares",
+      "avgPrice": "Avg. price",
+      "invested": "Invested",
       "price": "Price",
       "value": "Value (EUR)",
       "change": "Daily change",
+      "pnl": "Gain",
       "weight": "Weight"
     },
     "type": {
@@ -179,17 +184,60 @@
       "CRYPTOCURRENCY": "Crypto"
     },
     "staleBadge": "Last known",
-    "modal": {
-      "addTitle": "Add asset",
-      "addDescription": "Search Yahoo Finance by name or ticker.",
-      "editTitle": "Edit “{name}”",
-      "editDescription": "Change the number of shares you hold.",
+    "buy": "Buy",
+    "sell": "Sell",
+    "invested": "Invested",
+    "pnl": "Unrealized gain",
+    "order": {
+      "newTitle": {
+        "buy": "Buy order",
+        "sell": "Sell order"
+      },
+      "editTitle": {
+        "buy": "Edit buy of “{name}”",
+        "sell": "Edit sell of “{name}”"
+      },
+      "description": {
+        "buy": "Record shares you bought.",
+        "sell": "Record shares you sold."
+      },
       "asset": "Asset",
       "searchPlaceholder": "Search, e.g. Apple or VWCE",
       "noResults": "No matching assets.",
       "typeToSearch": "Type a name or ticker.",
+      "pickHeld": "Pick an asset you hold",
+      "held": "You hold {shares} shares today.",
+      "date": "Date",
+      "price": "Price per share",
+      "priceIn": "Price per share ({currency})",
       "shares": "Shares",
-      "sharesHelp": "Fractions allowed, up to 6 decimals."
+      "sharesHelp": "Fractions allowed, up to 6 decimals.",
+      "valuePreview": "≈ {value}",
+      "fxRate": "{currency} per 1 EUR",
+      "fxRateUnknown": "Exchange rate (per 1 EUR)",
+      "fxHelp": "The EUR/{currency} rate on the order date, from Yahoo Finance. Change it to match your broker's.",
+      "fxHelpUnknown": "Units of the asset's currency per 1 EUR on the order date.",
+      "fxUnavailable": "Couldn't get the rate of that day from Yahoo Finance. Enter it by hand."
+    },
+    "orders": {
+      "title": "Market orders",
+      "empty": "No orders yet. Buy an asset from the portfolio page.",
+      "filter": "Filter by asset",
+      "allAssets": "All assets",
+      "forAsset": "Orders of {name}",
+      "columns": {
+        "date": "Date",
+        "side": "Side",
+        "fxRate": "Rate (per EUR)"
+      },
+      "side": {
+        "buy": "Buy",
+        "sell": "Sell"
+      },
+      "deleteConfirm": {
+        "buy": "Delete the buy of {shares} {name} shares on {date}?",
+        "sell": "Delete the sell of {shares} {name} shares on {date}?"
+      }
     }
   }
 }

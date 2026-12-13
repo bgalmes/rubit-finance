@@ -22,7 +22,14 @@ def create_db_engine(path: Path) -> Engine:
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     MortgageRecord.metadata.create_all(engine)
     _add_missing_columns(engine)
+    _drop_legacy_tables(engine)
     return engine
+
+
+def _drop_legacy_tables(engine: Engine) -> None:
+    """Holdings (shares only) were replaced by market orders; they aren't migrated."""
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS holdings"))
 
 
 def _add_missing_columns(engine: Engine) -> None:

@@ -2,10 +2,17 @@ import re
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from rubit.domain import Quote
-from rubit.persistence.models import AmortizationRecord, HoldingRecord, MortgageRecord, PriceRecord
+from rubit.persistence.models import (
+    AmortizationRecord,
+    AssetRecord,
+    MortgageRecord,
+    OrderRecord,
+    PriceRecord,
+)
 
 DEFAULT_NAME_PATTERN = re.compile(r"^Mortgage (\d+)$")
 
@@ -81,27 +88,56 @@ class MortgageRepository:
         return f"Mortgage {n}"
 
 
-class HoldingRepository:
+class AssetRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def all(self) -> Sequence[HoldingRecord]:
-        return self._session.exec(select(HoldingRecord).order_by(col(HoldingRecord.id))).all()
+    def all(self) -> Sequence[AssetRecord]:
+        return self._session.exec(select(AssetRecord).order_by(col(AssetRecord.id))).all()
 
-    def get(self, holding_id: int) -> HoldingRecord | None:
-        return self._session.get(HoldingRecord, holding_id)
+    def get(self, asset_id: int) -> AssetRecord | None:
+        return self._session.get(AssetRecord, asset_id)
 
-    def get_by_symbol(self, symbol: str) -> HoldingRecord | None:
-        statement = select(HoldingRecord).where(HoldingRecord.symbol == symbol)
+    def get_by_symbol(self, symbol: str) -> AssetRecord | None:
+        statement = select(AssetRecord).where(AssetRecord.symbol == symbol)
         return self._session.exec(statement).first()
 
-    def save(self, record: HoldingRecord) -> HoldingRecord:
+    def save(self, record: AssetRecord) -> AssetRecord:
         self._session.add(record)
         self._session.commit()
         self._session.refresh(record)
         return record
 
-    def delete(self, record: HoldingRecord) -> None:
+    def delete_if_unused(self, record: AssetRecord) -> None:
+        """Delete the asset when it has no orders left."""
+        statement = select(func.count()).where(OrderRecord.asset_id == record.id)
+        if self._session.exec(statement).one() == 0:
+            self._session.delete(record)
+            self._session.commit()
+
+
+class OrderRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def all(self, asset_id: int | None = None) -> Sequence[OrderRecord]:
+        """Orders, newest first; only those of ``asset_id`` when given."""
+        statement = select(OrderRecord)
+        if asset_id is not None:
+            statement = statement.where(OrderRecord.asset_id == asset_id)
+        statement = statement.order_by(col(OrderRecord.date).desc(), col(OrderRecord.id).desc())
+        return self._session.exec(statement).all()
+
+    def get(self, order_id: int) -> OrderRecord | None:
+        return self._session.get(OrderRecord, order_id)
+
+    def save(self, record: OrderRecord) -> OrderRecord:
+        self._session.add(record)
+        self._session.commit()
+        self._session.refresh(record)
+        return record
+
+    def delete(self, record: OrderRecord) -> None:
         self._session.delete(record)
         self._session.commit()
 

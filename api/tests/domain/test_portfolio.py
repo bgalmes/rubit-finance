@@ -16,8 +16,8 @@ def quote(symbol: str, currency: str, price: str, previous: str | None = None) -
     return Quote(symbol, currency, D(price), None if previous is None else D(previous))
 
 
-def holding(symbol: str, shares: str, id: int = 1) -> Holding:
-    return Holding(id=id, symbol=symbol, shares=D(shares))
+def holding(symbol: str, shares: str, cost: str = "0") -> Holding:
+    return Holding(symbol=symbol, shares=D(shares), cost_eur=D(cost))
 
 
 class TestCurrencies:
@@ -93,9 +93,7 @@ class TestValuePortfolio:
             "B": quote("B", "EUR", "30", "20"),
             "C": quote("C", "EUR", "10", "10"),
         }
-        result = value_portfolio(
-            [holding("A", "1", 1), holding("B", "1", 2), holding("C", "6", 3)], quotes
-        )
+        result = value_portfolio([holding("A", "1"), holding("B", "1"), holding("C", "6")], quotes)
         assert [row.holding.symbol for row in result.holdings] == ["C", "B", "A"]
         assert [row.weight_pct for row in result.holdings] == [D("60.00"), D("30.00"), D("10.00")]
         assert result.total_eur == D("100.00")
@@ -104,12 +102,12 @@ class TestValuePortfolio:
 
     def test_equal_values_sort_by_symbol(self) -> None:
         quotes = {"B": quote("B", "EUR", "1"), "A": quote("A", "EUR", "1")}
-        result = value_portfolio([holding("B", "1", 1), holding("A", "1", 2)], quotes)
+        result = value_portfolio([holding("B", "1"), holding("A", "1")], quotes)
         assert [row.holding.symbol for row in result.holdings] == ["A", "B"]
 
     def test_missing_quote_is_left_out(self) -> None:
         quotes = {"A": quote("A", "EUR", "10", "10")}
-        result = value_portfolio([holding("GONE", "5", 1), holding("A", "1", 2)], quotes)
+        result = value_portfolio([holding("GONE", "5"), holding("A", "1")], quotes)
         assert result.incomplete
         assert result.total_eur == D("10.00")
         assert [row.holding.symbol for row in result.holdings] == ["A", "GONE"]
@@ -160,7 +158,7 @@ class TestValuePortfolio:
 
     def test_partial_change_only_counts_holdings_with_both_values(self) -> None:
         quotes = {"A": quote("A", "EUR", "11", "10"), "B": quote("B", "EUR", "100")}
-        result = value_portfolio([holding("A", "1", 1), holding("B", "1", 2)], quotes)
+        result = value_portfolio([holding("A", "1"), holding("B", "1")], quotes)
         assert result.total_eur == D("111.00")
         assert result.change_eur == D("1.00")
         assert result.change_pct == D("10.00")
@@ -177,3 +175,44 @@ class TestValuePortfolio:
         result = value_portfolio([holding("A", "1")], {})
         assert result.total_eur == D("0.00")
         assert result.holdings[0].weight_pct is None
+
+
+class TestUnrealizedGain:
+    def test_holding_and_portfolio(self) -> None:
+        quotes = {
+            "A": quote("A", "EUR", "12"),
+            "B": quote("B", "EUR", "5"),
+        }
+        result = value_portfolio([holding("A", "10", "100"), holding("B", "10", "60")], quotes)
+        by_symbol = {row.holding.symbol: row for row in result.holdings}
+        assert by_symbol["A"].cost_eur == D("100.00")
+        assert by_symbol["A"].pnl_eur == D("20.00")
+        assert by_symbol["A"].pnl_pct == D("20.00")
+        assert by_symbol["B"].pnl_eur == D("-10.00")
+        assert by_symbol["B"].pnl_pct == D("-16.67")
+        assert result.invested_eur == D("160.00")
+        assert result.pnl_eur == D("10.00")
+        assert result.pnl_pct == D("6.25")
+
+    def test_holdings_without_value_count_as_invested_only(self) -> None:
+        quotes = {"A": quote("A", "EUR", "12")}
+        result = value_portfolio([holding("A", "10", "100"), holding("GONE", "1", "50")], quotes)
+        assert result.invested_eur == D("150.00")
+        assert result.pnl_eur == D("20.00")
+        assert result.pnl_pct == D("20.00")
+        gone = result.holdings[-1]
+        assert gone.cost_eur == D("50.00")
+        assert gone.pnl_eur is None
+        assert gone.pnl_pct is None
+
+    def test_zero_cost_has_no_percentage(self) -> None:
+        result = value_portfolio([holding("A", "1")], {"A": quote("A", "EUR", "10")})
+        assert result.holdings[0].pnl_eur == D("10.00")
+        assert result.holdings[0].pnl_pct is None
+        assert result.pnl_pct is None
+
+    def test_empty_portfolio(self) -> None:
+        result = value_portfolio([], {})
+        assert result.invested_eur == D("0.00")
+        assert result.pnl_eur is None
+        assert result.pnl_pct is None

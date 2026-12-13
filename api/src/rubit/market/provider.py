@@ -2,6 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from typing import Protocol
 
 from rubit.domain import AssetType, Quote
@@ -30,5 +32,13 @@ class MarketDataProvider(Protocol):
         """Latest quotes, keyed by symbol; symbols without data are left out.
 
         Raises ``MarketDataUnavailable`` when the source can't be reached.
+        """
+        ...
+
+    def fx_rate(self, currency: str, on: date) -> Decimal | None:
+        """Units of ``currency`` per 1 EUR at the close of ``on`` (or the last day before).
+
+        ``None`` when there is no rate. Raises ``MarketDataUnavailable`` when the source
+        can't be reached.
         """
         ...

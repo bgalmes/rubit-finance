@@ -18,8 +18,17 @@ describe('HoldingsTable', () => {
       expect.stringContaining('Apple Inc.'),
       expect.stringContaining('Gone Co'),
     ])
-    expect(rows[1]!.slice(1, 6)).toEqual(['2.5', '$250.00', '€500.00', '-€12.50-2.44%', '33.33%'])
-    expect(rows[2]!.slice(1, 6)).toEqual(['1', '—', '—', '——', '—'])
+    expect(rows[1]!.slice(1, 9)).toEqual([
+      '2.5',
+      '$250.00',
+      '$215.00',
+      '€460.00',
+      '€500.00',
+      '-€12.50-2.44%',
+      '+€40.00+8.70%',
+      '33.33%',
+    ])
+    expect(rows[2]!.slice(1, 9)).toEqual(['1', '—', '£2.00', '€2.50', '—', '——', '——', '—'])
   })
 
   it('shows the asset details and badges', async () => {
@@ -39,15 +48,19 @@ describe('HoldingsTable', () => {
     const changes = wrapper.findAll('[data-cell="change"]')
     expect(changes[0]!.classes()).toContain('text-success')
     expect(changes[1]!.classes()).toContain('text-error')
+    const gains = wrapper.findAll('[data-cell="pnl"]')
+    expect(gains[0]!.classes()).toContain('text-error')
+    expect(gains[1]!.classes()).toContain('text-success')
   })
 
-  it('emits edit and remove', async () => {
+  it('emits sell and links to the asset orders', async () => {
     const wrapper = await mountSuspended(HoldingsTable, {
       props: { holdings: [appleHolding] },
     })
-    await wrapper.find('button[aria-label="Edit"]').trigger('click')
-    await wrapper.find('button[aria-label="Delete"]').trigger('click')
-    expect(wrapper.emitted('edit')).toEqual([[appleHolding]])
-    expect(wrapper.emitted('remove')).toEqual([[appleHolding]])
+    const sell = wrapper.findAll('button').find(button => button.text() === 'Sell')
+    await sell!.trigger('click')
+    expect(wrapper.emitted('sell')).toEqual([[appleHolding]])
+    const link = wrapper.find('a[aria-label="Orders of Apple Inc."]')
+    expect(link.attributes('href')).toBe('/investments/orders?symbol=AAPL')
   })
 })

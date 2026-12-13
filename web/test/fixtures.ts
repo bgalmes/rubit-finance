@@ -1,4 +1,4 @@
-import type { Holding, Mortgage } from '../app/types/api'
+import type { Holding, Mortgage, Order } from '../app/types/api'
 
 export const purchaseMortgage: Mortgage = {
   id: 1,
@@ -51,7 +51,6 @@ export const loanMortgage: Mortgage = {
 }
 
 export const appleHolding: Holding = {
-  id: 1,
   symbol: 'AAPL',
   name: 'Apple Inc.',
   exchange: 'NASDAQ',
@@ -64,12 +63,15 @@ export const appleHolding: Holding = {
   change_eur: '-12.50',
   change_pct: '-2.44',
   weight_pct: '33.33',
+  avg_price: '215.000000',
+  invested_eur: '460.00',
+  pnl_eur: '40.00',
+  pnl_pct: '8.70',
   price_as_of: '2026-12-12T10:00:00Z',
   stale: false,
 }
 
 export const santanderHolding: Holding = {
-  id: 2,
   symbol: 'SAN.MC',
   name: 'Banco Santander',
   exchange: 'Madrid',
@@ -82,12 +84,15 @@ export const santanderHolding: Holding = {
   change_eur: '20.41',
   change_pct: '2.08',
   weight_pct: '66.67',
+  avg_price: '6.000000',
+  invested_eur: '1200.00',
+  pnl_eur: '-200.00',
+  pnl_pct: '-16.67',
   price_as_of: '2026-12-12T10:00:00Z',
   stale: true,
 }
 
 export const unpricedHolding: Holding = {
-  id: 3,
   symbol: 'GONE',
   name: 'Gone Co',
   exchange: '',
@@ -100,6 +105,38 @@ export const unpricedHolding: Holding = {
   change_eur: null,
   change_pct: null,
   weight_pct: null,
+  avg_price: '2.000000',
+  invested_eur: '2.50',
+  pnl_eur: null,
+  pnl_pct: null,
   price_as_of: null,
   stale: false,
+}
+
+export const appleBuy: Order = {
+  id: 1,
+  symbol: 'AAPL',
+  name: 'Apple Inc.',
+  type: 'EQUITY',
+  side: 'buy',
+  date: '2026-01-10',
+  shares: '2',
+  price: '200',
+  currency: 'USD',
+  fx_rate: '1.25',
+  value_eur: '320.00',
+}
+
+export const santanderSell: Order = {
+  id: 2,
+  symbol: 'SAN.MC',
+  name: 'Banco Santander',
+  type: 'EQUITY',
+  side: 'sell',
+  date: '2026-03-15',
+  shares: '10.5',
+  price: '6',
+  currency: 'EUR',
+  fx_rate: '1',
+  value_eur: '63.00',
 }

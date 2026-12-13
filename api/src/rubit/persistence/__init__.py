@@ -1,23 +1,31 @@
-"""SQLite persistence: mortgage inputs, holdings and the last known market prices."""
+"""SQLite persistence: mortgage inputs, market orders and the last known market prices."""
 
 from rubit.persistence.db import create_db_engine, default_db_path
 from rubit.persistence.models import (
     AmortizationRecord,
-    HoldingRecord,
+    AssetRecord,
     MortgageMode,
     MortgageRecord,
+    OrderRecord,
     PriceRecord,
     as_utc,
 )
-from rubit.persistence.repository import HoldingRepository, MortgageRepository, PriceRepository
+from rubit.persistence.repository import (
+    AssetRepository,
+    MortgageRepository,
+    OrderRepository,
+    PriceRepository,
+)
 
 __all__ = [
     "AmortizationRecord",
-    "HoldingRecord",
-    "HoldingRepository",
+    "AssetRecord",
+    "AssetRepository",
     "MortgageMode",
     "MortgageRecord",
     "MortgageRepository",
+    "OrderRecord",
+    "OrderRepository",
     "PriceRecord",
     "PriceRepository",
     "as_utc",
