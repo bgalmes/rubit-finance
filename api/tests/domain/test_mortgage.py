@@ -17,6 +17,7 @@ from rubit.domain import (
     stub_days,
     summarize,
 )
+from rubit.domain.mortgage import _whole_periods_for  # pyright: ignore[reportPrivateUsage]
 
 D = Decimal
 
@@ -378,6 +379,16 @@ class TestAmortizationHelpers:
     def test_periods_to_repay(self) -> None:
         assert periods_to_repay(D("200000"), D("843.21"), D("0.0025")) == 360
         assert periods_to_repay(D("1000"), D("300"), D("0")) == 4
+
+    def test_whole_periods_settle_against_rounded_present_value(self) -> None:
+        # 2517.034 left to repay: the exact estimate says 3 payments, but 3 payments are
+        # worth only 2517.03 once rounded to cents, so a 4th is still needed.
+        # Callers pass cent amounts, which never hit this; the guard is checked directly.
+        payment, rate = D("843.21"), D("0.0025")
+        assert periods_to_repay(D("2517.034"), payment, rate) == 3
+        assert present_value(payment, rate, 3) < D("2517.034")
+        cut = _whole_periods_for(D("200000") - D("2517.034"), D("200000"), payment, rate, 360)
+        assert cut == 360 - 4
 
 
 class TestAmortizationValidation:
