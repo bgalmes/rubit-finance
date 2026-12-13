@@ -24,8 +24,8 @@ MAX_RESULTS = 10
 # Yahoo returns futures, options, indices, … too; ask for more so enough are left.
 SEARCH_REQUEST_SIZE = 25
 MAX_WORKERS = 8
-# Rates are looked for this far back, to cover weekends and holidays.
-FX_LOOKBACK = timedelta(days=7)
+# Closes are looked for this far back, to cover weekends and holidays.
+LOOKBACK = timedelta(days=7)
 # Yahoo sends many prices as float32 widened to double: ~7 significant digits are real.
 SIGNIFICANT_DIGITS = 7
 
@@ -93,24 +93,32 @@ class YahooMarketData:
             results = list(pool.map(_fetch_quote, unique))
         return {quote.symbol: quote for quote in results if quote is not None}
 
+    def close(self, symbol: str, on: date) -> Decimal | None:
+        return _last_close(symbol, on)
+
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
         major = major_currency(currency)
         if major == EUR:
             return Decimal(1)
-        try:
-            history = yf.Ticker(f"{EUR}{major}=X").history(
-                start=on - FX_LOOKBACK, end=on + timedelta(days=1)
-            )
-            closes = [
-                close
-                for day, close in zip(history.index, history["Close"], strict=True)
-                if day.date() <= on
-            ]
-        except (KeyError, TypeError, ValueError, YFPricesMissingError, YFTzMissingError):
-            return None  # no rate for that pair or those days
-        except Exception as exc:
-            raise MarketDataUnavailable(f"Yahoo Finance rate for {major} failed: {exc}") from exc
-        return to_decimal(closes[-1]) if closes else None
+        return _last_close(f"{EUR}{major}=X", on)
+
+
+def _last_close(symbol: str, on: date) -> Decimal | None:
+    """The last close of ``symbol`` up to ``on``, not adjusted for dividends."""
+    try:
+        history = yf.Ticker(symbol).history(
+            start=on - LOOKBACK, end=on + timedelta(days=1), auto_adjust=False
+        )
+        closes = [
+            close
+            for day, close in zip(history.index, history["Close"], strict=True)
+            if day.date() <= on
+        ]
+    except (KeyError, TypeError, ValueError, YFPricesMissingError, YFTzMissingError):
+        return None  # no price for that symbol or those days
+    except Exception as exc:
+        raise MarketDataUnavailable(f"Yahoo Finance history of {symbol} failed: {exc}") from exc
+    return to_decimal(closes[-1]) if closes else None
 
 
 def _fetch_quote(symbol: str) -> Quote | None:

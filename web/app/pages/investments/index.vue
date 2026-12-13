@@ -21,6 +21,20 @@ async function save(state: OrderFormState) {
   await refresh()
 }
 
+const symbolOpen = ref(false)
+const unlisted = ref<Holding | null>(null)
+
+function openSetSymbol(holding: Holding) {
+  unlisted.value = holding
+  symbolOpen.value = true
+}
+
+async function saveSymbol(newSymbol: string) {
+  if (!unlisted.value) return
+  await api.setSymbol(unlisted.value.symbol, newSymbol)
+  await refresh()
+}
+
 const signClass = (value: string | null | undefined) =>
   ({ '-1': 'text-error', '0': 'text-muted', '1': 'text-success' })[changeSign(value)]
 const holdings = computed(() => portfolio.value?.holdings ?? [])
@@ -133,6 +147,7 @@ const hasHoldings = computed(() => holdings.value.length > 0)
         :holdings="holdings"
         :loading="status === 'pending'"
         @sell="holding => openOrder('sell', holding)"
+        @set-symbol="openSetSymbol"
       />
 
       <p v-if="hasHoldings && !portfolio.stale && portfolio.as_of" class="text-xs text-muted">
@@ -150,6 +165,12 @@ const hasHoldings = computed(() => holdings.value.length > 0)
       :quote="api.quote"
       :fx-rate="api.fxRate"
       :save="save"
+    />
+    <SetSymbolModal
+      v-model:open="symbolOpen"
+      :holding="unlisted"
+      :search="api.search"
+      :save="saveSymbol"
     />
   </div>
 </template>

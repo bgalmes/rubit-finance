@@ -18,6 +18,8 @@ def order(
     price: str = "10",
     fx: str = "1",
     symbol: str = "A",
+    fee: str = "0",
+    tax: str = "0",
 ) -> Order:
     return Order(
         id=id,
@@ -27,10 +29,28 @@ def order(
         shares=D(shares),
         price=D(price),
         fx_rate=D(fx),
+        fee_eur=D(fee),
+        tax_eur=D(tax),
     )
 
 
 class TestReplay:
+    def test_buy_fees_and_taxes_are_part_of_the_eur_cost_only(self) -> None:
+        position = replay([order(1, BUY, "2026-01-10", "10", "10", fx="2", fee="1", tax="0.5")])[
+            "A"
+        ]
+        assert position.cost_eur == D("51.5")
+        assert position.avg_price == D(10)
+
+    def test_sell_fees_leave_the_remaining_cost_alone(self) -> None:
+        position = replay(
+            [
+                order(1, BUY, "2026-01-10", "10", fee="1"),
+                order(2, SELL, "2026-02-10", "5", fee="1", tax="2"),
+            ]
+        )["A"]
+        assert position.cost_eur == D("50.5")
+
     def test_no_orders(self) -> None:
         assert replay([]) == {}
 

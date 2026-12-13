@@ -110,7 +110,7 @@ class FakeTicker:
         self.symbol = symbol
         self.fast_info = FakeFastInfo(symbol)
 
-    def history(self, start: date, end: date) -> pd.DataFrame:
+    def history(self, start: date, end: date, auto_adjust: bool) -> pd.DataFrame:
         if self.symbol == "EURJPY=X":
             raise ConnectionError("offline")
         if self.symbol == "EURCHF=X":
@@ -174,3 +174,8 @@ class TestFxRate:
     def test_unavailable(self) -> None:
         with pytest.raises(MarketDataUnavailable):
             YahooMarketData().fx_rate("JPY", date(2026, 3, 5))
+
+
+def test_close_uses_the_last_day_up_to_the_date() -> None:
+    assert YahooMarketData().close("EURUSD=X", date(2026, 3, 8)) == Decimal("1.08")
+    assert YahooMarketData().close("EURUSD=X", date(2020, 1, 1)) is None

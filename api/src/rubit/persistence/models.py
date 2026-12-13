@@ -111,6 +111,10 @@ class AssetRecord(SQLModel, table=True):
     type: AssetType
     currency: str
     """As quoted by Yahoo, which may be a minor unit such as ``GBp``."""
+    isin: str | None = None
+    """Set by broker imports, to recognise the product next time."""
+    unlisted: bool = False
+    """No market data: ``symbol`` is the ISIN and the last order price stands in for a quote."""
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
@@ -127,6 +131,8 @@ class OrderRecord(SQLModel, table=True):
     shares: Decimal = Field(sa_type=DecimalString)
     price: Decimal = Field(sa_type=DecimalString)
     fx_rate: Decimal = Field(sa_type=DecimalString)
+    fee_eur: Decimal = Field(default=Decimal(0), sa_type=DecimalString)
+    tax_eur: Decimal = Field(default=Decimal(0), sa_type=DecimalString)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def to_domain(self, symbol: str) -> Order:
@@ -139,7 +145,18 @@ class OrderRecord(SQLModel, table=True):
             shares=self.shares,
             price=self.price,
             fx_rate=self.fx_rate,
+            fee_eur=self.fee_eur,
+            tax_eur=self.tax_eur,
         )
+
+
+class OrderExternalIdRecord(SQLModel, table=True):
+    """A broker's booking id of an imported order; an order split in several rows has several."""
+
+    __tablename__ = "order_external_ids"  # pyright: ignore[reportAssignmentType, reportIncompatibleVariableOverride]
+
+    external_id: str = Field(primary_key=True)
+    order_id: int = Field(foreign_key="market_orders.id", index=True)
 
 
 class PriceRecord(SQLModel, table=True):

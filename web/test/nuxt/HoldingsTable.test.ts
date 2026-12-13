@@ -41,6 +41,18 @@ describe('HoldingsTable', () => {
     expect(cell.text()).toContain('Last known')
   })
 
+  it('offers to set the symbol of an asset without market data', async () => {
+    const unlisted = { ...santanderHolding, stale: false, unlisted: true }
+    const wrapper = await mountSuspended(HoldingsTable, {
+      props: { holdings: [unlisted, appleHolding] },
+    })
+    expect(wrapper.text()).toContain('No market data')
+    const buttons = wrapper.findAll('button').filter(b => b.text() === 'Set symbol')
+    expect(buttons).toHaveLength(1)
+    await buttons[0]!.trigger('click')
+    expect(wrapper.emitted('setSymbol')).toEqual([[unlisted]])
+  })
+
   it('colours gains and losses', async () => {
     const wrapper = await mountSuspended(HoldingsTable, {
       props: { holdings: [appleHolding, santanderHolding] },

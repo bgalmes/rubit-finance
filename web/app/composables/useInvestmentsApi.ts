@@ -2,6 +2,9 @@ import type {
   AssetMatch,
   AssetQuote,
   FxRate,
+  ImportChoiceInput,
+  ImportPreview,
+  ImportResult,
   Order,
   OrderInput,
   OrderUpdateInput,
@@ -24,5 +27,14 @@ export function useInvestmentsApi() {
     updateOrder: (id: number, body: OrderUpdateInput) =>
       $fetch<Order>(`${BASE}/orders/${id}`, { method: 'PUT', body }),
     removeOrder: (id: number) => $fetch(`${BASE}/orders/${id}`, { method: 'DELETE' }),
+    previewImport: (content: string) =>
+      $fetch<ImportPreview>(`${BASE}/import/preview`, { method: 'POST', body: { content } }),
+    runImport: (content: string, products: ImportChoiceInput[]) =>
+      $fetch<ImportResult>(`${BASE}/import`, { method: 'POST', body: { content, products } }),
+    setSymbol: (asset: string, symbol: string) =>
+      $fetch<AssetMatch>(`${BASE}/assets/${encodeURIComponent(asset)}/symbol`, {
+        method: 'PUT',
+        body: { symbol },
+      }),
   }
 }

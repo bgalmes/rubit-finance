@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from rubit.api.schemas import (
     AssetMatchOut,
+    AssetSymbolIn,
     FxRateOut,
     HoldingOut,
     OrderIn,
@@ -17,12 +18,14 @@ from rubit.api.schemas import (
     QuoteOut,
 )
 from rubit.domain import (
+    EUR,
     Holding,
     HoldingValuation,
     Order,
     OrderSide,
     OversoldError,
     Position,
+    Quote,
     fx_symbol,
     major_currency,
     normalize_quote,
@@ -43,6 +46,7 @@ from rubit.persistence import (
 router = APIRouter(prefix="/api/investments", tags=["investments"])
 
 AVG_PRICE_STEP = Decimal("0.000001")
+PRICE_STEP = Decimal("0.00000001")
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -80,18 +84,29 @@ Service = Annotated[PriceService, Depends(get_price_service)]
 MarketData = Annotated[MarketDataProvider, Depends(get_market_data)]
 
 
-def _field_error(field: str, message: str) -> HTTPException:
+def field_error(field: str, message: str) -> HTTPException:
     """Same shape as FastAPI's validation errors, so the form shows it on the field."""
     detail = [{"type": "value_error", "loc": ["body", field], "msg": message}]
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
-def _oversold_message(error: OversoldError) -> str:
+def oversold_message(error: OversoldError) -> str:
     order = error.order
     return (
         f"The sell on {order.date.isoformat()} needs {order.shares.normalize():f} shares, "
         f"but only {error.available.normalize():f} are held then"
     )
+
+
+def _last_price_quote(asset: AssetRecord, orders: Sequence[OrderRecord]) -> Quote | None:
+    """For an asset without market data: the price of its latest priced order.
+
+    ``orders`` are newest first, as the repository returns them.
+    """
+    for order in orders:
+        if order.price > 0:
+            return Quote(symbol=asset.symbol, currency=asset.currency, price=order.price)
+    return None
 
 
 # Portfolio
@@ -135,6 +150,7 @@ def _holding_out(
         pnl_pct=valuation.pnl_pct,
         price_as_of=None if priced_asset is None else priced_asset.fetched_at,
         stale=any(item.stale for item in used),
+        unlisted=asset.unlisted,
     )
 
 
@@ -145,15 +161,23 @@ def _domain_orders(records: Sequence[OrderRecord], symbols: Mapping[int, str]) -
 @router.get("")
 def get_portfolio(assets: Assets, orders: Orders, prices: Prices, service: Service) -> PortfolioOut:
     by_id = {asset.id: asset for asset in assets.all() if asset.id is not None}
-    positions = replay(_domain_orders(orders.all(), {i: a.symbol for i, a in by_id.items()}))
+    records = orders.all()
+    positions = replay(_domain_orders(records, {i: a.symbol for i, a in by_id.items()}))
     held = [asset for asset in by_id.values() if asset.symbol in positions]
-    priced = service.get_quotes(_symbols(held), prices) if held else {}
+    listed = [asset for asset in held if not asset.unlisted]
+    priced = service.get_quotes(_symbols(listed), prices) if listed else {}
+    quotes = {symbol: item.quote for symbol, item in priced.items()}
+    for asset in held:
+        if asset.unlisted:
+            own = [record for record in records if record.asset_id == asset.id]
+            if quote := _last_price_quote(asset, own):
+                quotes[asset.symbol] = quote
     valuation = value_portfolio(
         [
             Holding(symbol=p.symbol, shares=p.shares, cost_eur=p.cost_eur)
             for p in positions.values()
         ],
-        {symbol: item.quote for symbol, item in priced.items()},
+        quotes,
     )
     by_symbol = {asset.symbol: asset for asset in held}
     return PortfolioOut(
@@ -189,12 +213,19 @@ def search_assets(
 
 @router.get("/quote")
 def get_quote(
+    assets: Assets,
+    orders: Orders,
     prices: Prices,
     service: Service,
     symbol: Annotated[str, Query(min_length=1, max_length=32)],
 ) -> QuoteOut:
     """An asset's currency and latest price, to fill in an order."""
     wanted = symbol.strip().upper()
+    asset = assets.get_by_symbol(wanted)
+    if asset is not None and asset.unlisted:
+        assert asset.id is not None
+        if last := _last_price_quote(asset, orders.all(asset.id)):
+            return QuoteOut(symbol=wanted, currency=last.currency, price=last.price, stale=True)
     priced = service.get_quotes([wanted], prices).get(wanted)
     if priced is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No market data found for {wanted}")
@@ -235,6 +266,8 @@ def _order_out(record: OrderRecord, asset: AssetRecord) -> OrderOut:
         currency=major_currency(asset.currency),
         fx_rate=record.fx_rate,
         value_eur=round_cents(order_value_eur(record.shares, record.price, record.fx_rate)),
+        fee_eur=record.fee_eur,
+        tax_eur=record.tax_eur,
     )
 
 
@@ -243,7 +276,7 @@ def _check_replay(orders: Sequence[Order]) -> None:
     try:
         replay(orders)
     except OversoldError as error:
-        raise _field_error("shares", _oversold_message(error)) from error
+        raise field_error("shares", oversold_message(error)) from error
 
 
 def _asset_orders(orders: OrderRepository, asset: AssetRecord) -> list[Order]:
@@ -258,7 +291,7 @@ def _new_asset(
     match = next((m for m in market_data.search(symbol) if m.symbol == symbol), None)
     quote = None if match is None else service.fetch(symbol, prices)
     if match is None or quote is None:
-        raise _field_error("symbol", "No market data found")
+        raise field_error("symbol", "No market data found")
     return AssetRecord(
         symbol=match.symbol,
         name=match.name,
@@ -309,7 +342,7 @@ def create_order(
 ) -> OrderOut:
     asset = assets.get_by_symbol(payload.symbol)
     if asset is None and payload.side is OrderSide.SELL:
-        raise _field_error("symbol", f"No {payload.symbol} shares are held")
+        raise field_error("symbol", f"No {payload.symbol} shares are held")
     if asset is not None:
         existing = _asset_orders(orders, asset)
         new_id = max((order.id for order in existing), default=0) + 1
@@ -321,6 +354,8 @@ def create_order(
             shares=payload.shares,
             price=payload.price,
             fx_rate=payload.fx_rate,
+            fee_eur=payload.fee_eur,
+            tax_eur=payload.tax_eur,
         )
         _check_replay([*existing, new])
     else:
@@ -334,6 +369,8 @@ def create_order(
             shares=payload.shares,
             price=payload.price,
             fx_rate=payload.fx_rate,
+            fee_eur=payload.fee_eur,
+            tax_eur=payload.tax_eur,
         )
     )
     return _order_out(record, asset)
@@ -357,12 +394,16 @@ def update_order(
         shares=payload.shares,
         price=payload.price,
         fx_rate=payload.fx_rate,
+        fee_eur=payload.fee_eur,
+        tax_eur=payload.tax_eur,
     )
     _check_replay([*others, updated])
     record.date = payload.date
     record.shares = payload.shares
     record.price = payload.price
     record.fx_rate = payload.fx_rate
+    record.fee_eur = payload.fee_eur
+    record.tax_eur = payload.tax_eur
     return _order_out(orders.save(record), asset)
 
 
@@ -374,10 +415,64 @@ def delete_order(order_id: int, assets: Assets, orders: Orders) -> None:
     try:
         replay(others)
     except OversoldError as error:
-        reason = _oversold_message(error)
+        reason = oversold_message(error)
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"Can't delete this order: {reason[0].lower()}{reason[1:]}",
         ) from error
     orders.delete(record)
     assets.delete_if_unused(asset)
+
+
+# Assets
+
+
+@router.put("/assets/{symbol}/symbol")
+def set_asset_symbol(
+    symbol: str,
+    payload: Annotated[AssetSymbolIn, Body()],
+    session: SessionDep,
+    assets: Assets,
+    orders: Orders,
+    market_data: MarketData,
+) -> AssetMatchOut:
+    """Give an asset without market data its listing.
+
+    Its orders were priced in EUR; for a listing in another currency they're converted at
+    each order's date, so what they cost in EUR doesn't change.
+    """
+    asset = assets.get_by_symbol(symbol.upper())
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Asset {symbol} not found")
+    if not asset.unlisted:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{asset.symbol} already has market data")
+    wanted = payload.symbol
+    if wanted != asset.symbol and assets.get_by_symbol(wanted) is not None:
+        raise field_error("symbol", f"{wanted} is already another asset")
+    quote = market_data.quotes([wanted]).get(wanted)
+    if quote is None:
+        raise field_error("symbol", "No market data found")
+    match = next((m for m in market_data.search(wanted) if m.symbol == wanted), None)
+
+    currency = major_currency(quote.currency)
+    assert asset.id is not None
+    for record in orders.all(asset.id):
+        rate = Decimal(1) if currency == EUR else market_data.fx_rate(currency, record.date)
+        if not rate:
+            raise field_error(
+                "symbol", f"No EUR/{currency} rate found for {record.date.isoformat()}"
+            )
+        price = record.price / record.fx_rate * rate
+        record.price = price.quantize(PRICE_STEP, rounding=ROUND_HALF_UP)
+        record.fx_rate = rate
+        session.add(record)
+
+    asset.symbol = wanted
+    asset.currency = quote.currency
+    asset.unlisted = False
+    if match is not None:
+        asset.name, asset.exchange, asset.type = match.name, match.exchange, match.type
+    assets.save(asset)
+    return AssetMatchOut(
+        symbol=asset.symbol, name=asset.name, exchange=asset.exchange, type=asset.type
+    )

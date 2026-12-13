@@ -47,6 +47,15 @@ const columns = computed<TableColumn<Order>[]>(() => [
     cell: ({ row }) => formatEUR(row.original.value_eur),
     meta: right,
   },
+  {
+    id: 'fees',
+    header: t('investments.orders.columns.fees'),
+    cell: ({ row }) => {
+      const total = Number(row.original.fee_eur) + Number(row.original.tax_eur)
+      return total ? formatEUR(total) : NOT_AVAILABLE
+    },
+    meta: right,
+  },
   { id: 'actions', header: '' },
 ])
 </script>
@@ -68,7 +77,7 @@ const columns = computed<TableColumn<Order>[]>(() => [
       />
     </template>
     <template #asset-cell="{ row }">
-      <div class="font-medium" data-cell="name">
+      <div class="min-w-40 max-w-64 whitespace-normal font-medium" data-cell="name">
         {{ row.original.name }}
       </div>
       <div class="text-xs text-muted" data-cell="symbol">

@@ -11,9 +11,10 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from rubit.api.routers import investments, mortgages
+from rubit.api.routers import imports, investments, mortgages
 from rubit.domain import MortgageValidationError
 from rubit.market import MarketDataProvider, MarketDataUnavailable, PriceService
+from rubit.market.openfigi import ListingFinder, OpenFigi
 from rubit.market.yahoo import YahooMarketData
 from rubit.persistence import create_db_engine, default_db_path
 
@@ -34,6 +35,7 @@ class Settings:
     db_path: Path = field(default_factory=default_db_path)
     web_dir: Path | None = field(default_factory=find_web_dir)
     market_data: MarketDataProvider = field(default_factory=YahooMarketData)
+    listing_finder: ListingFinder = field(default_factory=OpenFigi)
 
 
 class SPAStaticFiles(StaticFiles):
@@ -81,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.engine = create_db_engine(settings.db_path)
         app.state.market_data = settings.market_data
+        app.state.listing_finder = settings.listing_finder
         app.state.price_service = PriceService(settings.market_data)
         yield
         app.state.engine.dispose()
@@ -90,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(MarketDataUnavailable, market_data_unavailable_handler)
     app.include_router(mortgages.router)
     app.include_router(investments.router)
+    app.include_router(imports.router)
     if settings.web_dir is not None:
         app.mount("/", SPAStaticFiles(settings.web_dir), name="web")
     return app

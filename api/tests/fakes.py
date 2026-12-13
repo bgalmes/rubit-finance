@@ -17,6 +17,11 @@ class FakeMarketData:
         self.down = False
         self.quote_calls: list[list[str]] = []
         self.fx_rates: dict[tuple[str, date], Decimal] = {}
+        self.closes: dict[tuple[str, date], Decimal] = {}
+        self.isins: dict[str, list[str]] = {}
+        """What a search by ISIN returns."""
+        self.broken: set[str] = set()
+        """Symbols whose quote fails, taking the whole request with it."""
 
     def add(
         self,
@@ -40,6 +45,8 @@ class FakeMarketData:
     def search(self, query: str) -> list[AssetMatch]:
         if self.down:
             raise MarketDataUnavailable("down")
+        if query in self.isins:
+            return [self.assets[symbol] for symbol in self.isins[query]]
         needle = query.lower()
         return [
             match
@@ -51,6 +58,8 @@ class FakeMarketData:
         if self.down:
             raise MarketDataUnavailable("down")
         self.quote_calls.append(list(symbols))
+        if self.broken.intersection(symbols):
+            raise MarketDataUnavailable("broken")
         return {symbol: self.prices[symbol] for symbol in symbols if symbol in self.prices}
 
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
@@ -59,3 +68,20 @@ class FakeMarketData:
         if currency == "EUR":
             return Decimal(1)
         return self.fx_rates.get((currency, on))
+
+    def close(self, symbol: str, on: date) -> Decimal | None:
+        if self.down:
+            raise MarketDataUnavailable("down")
+        return self.closes.get((symbol, on))
+
+
+class FakeListingFinder:
+    """An in-memory ``ListingFinder``."""
+
+    def __init__(self) -> None:
+        self.found: dict[str, list[str]] = {}
+        self.calls: list[list[str]] = []
+
+    def listings(self, isins: Sequence[str]) -> dict[str, list[str]]:
+        self.calls.append(list(isins))
+        return {isin: self.found[isin] for isin in isins if isin in self.found}

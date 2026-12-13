@@ -6,6 +6,8 @@ Orders are replayed by date; on the same date buys go before sells, then by id. 
 of a position is tracked at the weighted average: a buy adds what it cost, a sell takes
 away its share of the cost, so the average price stays the same. Prices are in the asset's
 (major) currency and ``fx_rate`` is the units of that currency per 1 EUR on the order date.
+A buy's fee and tax (in EUR) are part of its EUR cost, but not of the average price; a
+sell's only reduce what the sale brought in, so they don't change the position.
 """
 
 from collections.abc import Iterable
@@ -31,6 +33,8 @@ class Order:
     shares: Decimal
     price: Decimal
     fx_rate: Decimal
+    fee_eur: Decimal = ZERO
+    tax_eur: Decimal = ZERO
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +80,10 @@ def replay(orders: Iterable[Order]) -> dict[str, Position]:
             positions[order.symbol] = Position(
                 symbol=order.symbol,
                 shares=current.shares + order.shares,
-                cost_eur=current.cost_eur + order.shares * order.price / order.fx_rate,
+                cost_eur=current.cost_eur
+                + order_value_eur(order.shares, order.price, order.fx_rate)
+                + order.fee_eur
+                + order.tax_eur,
                 cost_native=current.cost_native + order.shares * order.price,
             )
             continue

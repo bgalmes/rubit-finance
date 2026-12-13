@@ -37,6 +37,15 @@ from rubit.domain.portfolio import (
     normalize_quote,
     value_portfolio,
 )
+from rubit.domain.tr_export import (
+    TradeExport,
+    TradeExportError,
+    TradeOrder,
+    TradeProduct,
+    TradeWarning,
+    TradeWarningKind,
+    parse_trade_export,
+)
 
 __all__ = [
     "EUR",
@@ -57,11 +66,18 @@ __all__ = [
     "Position",
     "PurchaseInfo",
     "Quote",
+    "TradeExport",
+    "TradeExportError",
+    "TradeOrder",
+    "TradeProduct",
+    "TradeWarning",
+    "TradeWarningKind",
     "amortization_schedule",
     "fx_symbol",
     "major_currency",
     "normalize_quote",
     "order_value_eur",
+    "parse_trade_export",
     "periodic_payment",
     "periods_to_repay",
     "present_value",

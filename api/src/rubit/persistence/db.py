@@ -32,9 +32,20 @@ def _drop_legacy_tables(engine: Engine) -> None:
         connection.execute(text("DROP TABLE IF EXISTS holdings"))
 
 
+# Columns added after their table was first released: (table, column, SQL type).
+_ADDED_COLUMNS = (
+    ("mortgages", "start_date", "DATE"),
+    ("assets", "isin", "VARCHAR"),
+    ("assets", "unlisted", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("market_orders", "fee_eur", "VARCHAR NOT NULL DEFAULT '0'"),
+    ("market_orders", "tax_eur", "VARCHAR NOT NULL DEFAULT '0'"),
+)
+
+
 def _add_missing_columns(engine: Engine) -> None:
     """Bring databases created before a column existed up to date (no migration tool yet)."""
-    columns = {column["name"] for column in inspect(engine).get_columns("mortgages")}
-    if "start_date" not in columns:
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE mortgages ADD COLUMN start_date DATE"))
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        for table, column, sql_type in _ADDED_COLUMNS:
+            if column not in {found["name"] for found in inspector.get_columns(table)}:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))

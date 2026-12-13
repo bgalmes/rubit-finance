@@ -70,7 +70,7 @@
     "savingsTooHigh": "Must be less than purchase price + initial expenses",
     "wholePositive": "Must be a whole number of 1 or more",
     "aboveBalance": "Must not exceed the outstanding balance",
-    "shareDecimals": "Use at most 6 decimals",
+    "shareDecimals": "Use at most 10 decimals",
     "notFuture": "Can't be in the future",
     "priceDecimals": "Use at most 8 decimals"
   },
@@ -174,7 +174,7 @@
       "price": "Price",
       "value": "Value (EUR)",
       "change": "Daily change",
-      "pnl": "Gain",
+      "pnl": "Gain / loss",
       "weight": "Weight"
     },
     "type": {
@@ -202,17 +202,16 @@
         "sell": "Record shares you sold."
       },
       "asset": "Asset",
-      "searchPlaceholder": "Search, e.g. Apple or VWCE",
-      "noResults": "No matching assets.",
-      "typeToSearch": "Type a name or ticker.",
       "pickHeld": "Pick an asset you hold",
       "held": "You hold {shares} shares today.",
       "date": "Date",
       "price": "Price per share",
       "priceIn": "Price per share ({currency})",
       "shares": "Shares",
-      "sharesHelp": "Fractions allowed, up to 6 decimals.",
+      "sharesHelp": "Fractions allowed, up to 10 decimals.",
       "valuePreview": "≈ {value}",
+      "fee_eur": "Fee (EUR)",
+      "tax_eur": "Taxes (EUR)",
       "fxRate": "{currency} per 1 EUR",
       "fxRateUnknown": "Exchange rate (per 1 EUR)",
       "fxHelp": "The EUR/{currency} rate on the order date, from Yahoo Finance. Change it to match your broker's.",
@@ -228,7 +227,8 @@
       "columns": {
         "date": "Date",
         "side": "Side",
-        "fxRate": "Rate (per EUR)"
+        "fxRate": "Rate (per EUR)",
+        "fees": "Fees & taxes"
       },
       "side": {
         "buy": "Buy",
@@ -237,6 +237,62 @@
       "deleteConfirm": {
         "buy": "Delete the buy of {shares} {name} shares on {date}?",
         "sell": "Delete the sell of {shares} {name} shares on {date}?"
+      }
+    },
+    "unlisted": "No market data",
+    "setSymbol": {
+      "button": "Set symbol",
+      "title": "Market data for “{name}”",
+      "description": "Pick the listing that matches this product. Orders are converted to its currency; what they cost in euros doesn't change.",
+      "symbol": "Listing"
+    },
+    "search": {
+      "placeholder": "Search, e.g. Apple or VWCE",
+      "noResults": "No matching assets.",
+      "typeToSearch": "Type a name or ticker."
+    },
+    "import": {
+      "button": "Import",
+      "title": "Import from Trade Republic",
+      "intro": "In the Trade Republic app, open Profile → Account statements → Transaction export, choose the whole history and upload the CSV here. The file isn't stored.",
+      "file": "CSV export",
+      "analyzing": "Reading the file and looking up its products. This can take a minute…",
+      "nothing": "The file has no orders to import.",
+      "cashRows": "{n} cash movement (dividends, card payments, transfers…) isn't imported. | {n} cash movements (dividends, card payments, transfers…) aren't imported.",
+      "warnings": {
+        "bonds": "Bonds aren't supported. All their rows are left out: {products}",
+        "corporate_action": "Corporate actions aren't imported, so check the share count of: {products}",
+        "cancelled_buy": "Cancelled buys are left out, check: {products}",
+        "unknown_row": "Some rows of an unknown kind are left out: {products}"
+      },
+      "columns": {
+        "product": "Product",
+        "orders": "Orders",
+        "listing": "Listing on Yahoo Finance",
+        "action": "Action"
+      },
+      "newOrders": "{n} new | {n} new",
+      "importedOrders": "{n} already imported | {n} already imported",
+      "noListing": "No market data (last order price)",
+      "priceMismatch": "Its price differs {pct} from yours. Check it's the right asset.",
+      "estimated": "{n} transfer out has no price: the market's is used. | {n} transfers out have no price: the market's is used.",
+      "manual": "{n} order of this asset was entered by hand. | {n} orders of this asset were entered by hand.",
+      "action": {
+        "import": "Import",
+        "keep": "Keep both",
+        "replace": "Replace mine",
+        "skip": "Skip"
+      },
+      "actionFor": "Action for {name}",
+      "submit": "Import {n} order | Import {n} orders",
+      "apply": "Apply",
+      "done": {
+        "imported": "{n} order imported. | {n} orders imported.",
+        "already": "{n} was already there. | {n} were already there.",
+        "replaced": "{n} hand-entered order replaced. | {n} hand-entered orders replaced.",
+        "failures": "Not imported:",
+        "another": "Import another file",
+        "portfolio": "See the portfolio"
       }
     }
   }

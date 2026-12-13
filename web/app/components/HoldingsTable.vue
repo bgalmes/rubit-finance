@@ -8,6 +8,7 @@ defineProps<{
 }>()
 const emit = defineEmits<{
   sell: [holding: Holding]
+  setSymbol: [holding: Holding]
 }>()
 const { t } = useI18n()
 const UButton = resolveComponent('UButton')
@@ -113,26 +114,43 @@ const signClass = (value: string | null) =>
     :columns="columns"
     :loading="loading"
     :empty="t('investments.empty')"
+    :ui="{ th: 'px-2', td: 'px-2' }"
     class="rounded-md border border-default"
   >
     <template #asset-cell="{ row }">
-      <div class="flex items-center gap-2">
-        <div class="min-w-0">
-          <div class="font-medium" data-cell="name">
-            {{ row.original.name }}
-          </div>
-          <div class="text-xs text-muted" data-cell="symbol">
-            {{ row.original.symbol }}<template v-if="row.original.exchange"> · {{ row.original.exchange }}</template>
-          </div>
+      <!-- Long fund names wrap, so that the figures stay in view. -->
+      <div class="min-w-36 max-w-60 whitespace-normal">
+        <div class="font-medium" data-cell="name">
+          {{ row.original.name }}
         </div>
-        <UBadge :label="t(`investments.type.${row.original.type}`)" color="neutral" variant="subtle" size="sm" />
-        <UBadge
-          v-if="row.original.stale"
-          :label="t('investments.staleBadge')"
-          color="warning"
-          variant="subtle"
-          size="sm"
-        />
+        <div class="text-xs text-muted" data-cell="symbol">
+          {{ row.original.symbol }}<template v-if="row.original.exchange"> · {{ row.original.exchange }}</template>
+        </div>
+        <div class="mt-1 flex flex-wrap gap-1">
+          <UBadge :label="t(`investments.type.${row.original.type}`)" color="neutral" variant="subtle" size="sm" />
+          <UBadge
+            v-if="row.original.stale"
+            :label="t('investments.staleBadge')"
+            color="warning"
+            variant="subtle"
+            size="sm"
+          />
+          <UBadge
+            v-if="row.original.unlisted"
+            :label="t('investments.unlisted')"
+            color="warning"
+            variant="subtle"
+            size="sm"
+          />
+          <UButton
+            v-if="row.original.unlisted"
+            color="warning"
+            variant="outline"
+            size="xs"
+            :label="t('investments.setSymbol.button')"
+            @click="emit('setSymbol', row.original)"
+          />
+        </div>
       </div>
     </template>
     <template #change-cell="{ row }">

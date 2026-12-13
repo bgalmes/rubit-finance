@@ -2,11 +2,18 @@
 
 import datetime as dt
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from rubit.domain import AmortizationType, AssetType, OrderSide, PaymentFrequency
+from rubit.domain import (
+    AmortizationType,
+    AssetType,
+    OrderSide,
+    PaymentFrequency,
+    TradeWarningKind,
+)
 from rubit.domain.mortgage import MAX_TIN, MAX_YEARS, MIN_YEARS
 from rubit.persistence import MortgageMode
 
@@ -118,8 +125,10 @@ class ComparisonOut(BaseModel):
 # Investments
 
 
-Shares = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6)]
-Price = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8)]
+Shares = Annotated[Decimal, Field(gt=0, max_digits=20, decimal_places=10)]
+# 0 is a price too: units received for free.
+Price = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=8)]
+Cost = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=8)]
 FxRate = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=8)]
 
 
@@ -134,6 +143,10 @@ class OrderUpdateIn(BaseModel):
     fx_rate: FxRate
     """Units of the asset's currency per 1 EUR on ``date``; 1 for EUR assets."""
     shares: Shares
+    fee_eur: Cost = Decimal(0)
+    """The broker's fee, in EUR."""
+    tax_eur: Cost = Decimal(0)
+    """Transaction taxes, in EUR."""
 
     @field_validator("date")
     @classmethod
@@ -167,7 +180,9 @@ class OrderOut(BaseModel):
     """The currency ``price`` is in (the major unit)."""
     fx_rate: Decimal
     value_eur: Decimal
-    """shares · price / fx_rate, rounded to cents."""
+    """shares · price / fx_rate, rounded to cents; fee and tax not included."""
+    fee_eur: Decimal
+    tax_eur: Decimal
 
 
 class QuoteOut(BaseModel):
@@ -209,7 +224,7 @@ class HoldingOut(BaseModel):
     avg_price: Decimal
     """Average buy price per share, in ``currency``."""
     invested_eur: Decimal
-    """What the shares held cost, at the weighted average."""
+    """What the shares held cost, at the weighted average, with the buys' fees and taxes."""
     pnl_eur: Decimal | None
     """Unrealized gain: value − invested."""
     pnl_pct: Decimal | None
@@ -217,6 +232,8 @@ class HoldingOut(BaseModel):
     """When the price was fetched."""
     stale: bool
     """The price is the last known one: Yahoo Finance couldn't be reached."""
+    unlisted: bool
+    """No market data: ``symbol`` is the ISIN and the price is that of the last order."""
 
 
 class PortfolioOut(BaseModel):
@@ -234,3 +251,107 @@ class PortfolioOut(BaseModel):
     as_of: dt.datetime | None
     """When the oldest price shown was fetched."""
     holdings: list[HoldingOut]
+
+
+# Broker import
+
+MAX_EXPORT_CHARS = 5_000_000
+
+
+def _symbol(value: str | None) -> str | None:
+    return (value or "").strip().upper() or None
+
+
+class AssetSymbolIn(BaseModel):
+    """The listing to give an asset that has none."""
+
+    symbol: str = Field(min_length=1, max_length=32)
+
+    @field_validator("symbol")
+    @classmethod
+    def strip_symbol(cls, value: str) -> str:
+        return value.strip().upper()
+
+
+class ImportPreviewIn(BaseModel):
+    content: str = Field(max_length=MAX_EXPORT_CHARS)
+    """The text of Trade Republic's CSV export. It isn't stored."""
+
+
+class ImportAction(StrEnum):
+    IMPORT = "import"
+    """Add the file's orders, keeping any entered by hand."""
+    REPLACE = "replace"
+    """Add the file's orders and delete those entered by hand."""
+    SKIP = "skip"
+
+
+class ImportChoiceIn(BaseModel):
+    key: str = Field(max_length=32)
+    action: ImportAction
+    symbol: str | None = Field(default=None, max_length=32)
+    """The Yahoo listing; ``None`` to import without market data."""
+
+    @field_validator("symbol")
+    @classmethod
+    def strip_symbol(cls, value: str | None) -> str | None:
+        return _symbol(value)
+
+
+class ImportIn(ImportPreviewIn):
+    products: list[ImportChoiceIn] = Field(max_length=2000)
+    """One entry per product to import; products left out are skipped."""
+
+
+class ImportCandidateOut(AssetMatchOut):
+    currency: str
+    price: Decimal
+    """Latest price, in ``currency`` (the major unit)."""
+
+
+class ImportProductOut(BaseModel):
+    key: str
+    """The ISIN, or the code of a crypto."""
+    name: str
+    type: AssetType
+    new_orders: int
+    imported_orders: int
+    """Orders of the file that are already in Rubit."""
+    estimated_orders: int
+    """New orders the file doesn't price (units sent out): the market's price is used."""
+    asset_symbol: str | None
+    """The asset this product was imported into before."""
+    symbol: str | None
+    """The proposed listing; ``None`` when nothing was found."""
+    candidates: list[ImportCandidateOut]
+    price_diff_pct: Decimal | None
+    """Market close vs. the price paid on the last trade, for the proposed listing."""
+    price_mismatch: bool
+    oversold: str | None
+    """Why its orders can't be replayed: it sells more than was bought."""
+
+
+class ImportWarningOut(BaseModel):
+    kind: TradeWarningKind
+    products: list[str]
+
+
+class ImportPreviewOut(BaseModel):
+    products: list[ImportProductOut]
+    warnings: list[ImportWarningOut]
+    cash_rows: int
+    manual_orders: dict[str, int]
+    """Orders entered by hand, counted by asset symbol."""
+
+
+class ImportFailureOut(BaseModel):
+    key: str
+    name: str
+    reason: str
+
+
+class ImportResultOut(BaseModel):
+    imported_orders: int
+    already_imported: int
+    replaced_orders: int
+    failures: list[ImportFailureOut]

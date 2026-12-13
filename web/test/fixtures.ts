@@ -1,4 +1,4 @@
-import type { Holding, Mortgage, Order } from '../app/types/api'
+import type { Holding, ImportPreview, ImportProduct, Mortgage, Order } from '../app/types/api'
 
 export const purchaseMortgage: Mortgage = {
   id: 1,
@@ -69,6 +69,7 @@ export const appleHolding: Holding = {
   pnl_pct: '8.70',
   price_as_of: '2026-12-12T10:00:00Z',
   stale: false,
+  unlisted: false,
 }
 
 export const santanderHolding: Holding = {
@@ -90,6 +91,7 @@ export const santanderHolding: Holding = {
   pnl_pct: '-16.67',
   price_as_of: '2026-12-12T10:00:00Z',
   stale: true,
+  unlisted: false,
 }
 
 export const unpricedHolding: Holding = {
@@ -111,6 +113,7 @@ export const unpricedHolding: Holding = {
   pnl_pct: null,
   price_as_of: null,
   stale: false,
+  unlisted: false,
 }
 
 export const appleBuy: Order = {
@@ -125,6 +128,8 @@ export const appleBuy: Order = {
   currency: 'USD',
   fx_rate: '1.25',
   value_eur: '320.00',
+  fee_eur: '1',
+  tax_eur: '0',
 }
 
 export const santanderSell: Order = {
@@ -139,4 +144,54 @@ export const santanderSell: Order = {
   currency: 'EUR',
   fx_rate: '1',
   value_eur: '63.00',
+  fee_eur: '0',
+  tax_eur: '0',
+}
+
+const importProduct: ImportProduct = {
+  key: 'DE0007164600',
+  name: 'SAP',
+  type: 'EQUITY',
+  new_orders: 2,
+  imported_orders: 0,
+  estimated_orders: 0,
+  asset_symbol: null,
+  symbol: 'SAP.DE',
+  candidates: [
+    { symbol: 'SAP.DE', name: 'SAP SE', exchange: 'XETRA', type: 'EQUITY', currency: 'EUR', price: '150' },
+  ],
+  price_diff_pct: '25.00',
+  price_mismatch: true,
+  oversold: null,
+}
+
+export const importPreview: ImportPreview = {
+  products: [
+    importProduct,
+    {
+      ...importProduct,
+      key: 'XS0000000001',
+      name: 'Ghost',
+      new_orders: 1,
+      symbol: null,
+      candidates: [],
+      price_diff_pct: null,
+      price_mismatch: false,
+    },
+    {
+      ...importProduct,
+      key: 'US0378331005',
+      name: 'Apple',
+      new_orders: 0,
+      imported_orders: 3,
+      asset_symbol: 'AAPL',
+      symbol: 'AAPL',
+      candidates: [],
+      price_diff_pct: null,
+      price_mismatch: false,
+    },
+  ],
+  warnings: [{ kind: 'bonds', products: ['Bond 2030'] }],
+  cash_rows: 4,
+  manual_orders: { 'SAP.DE': 1 },
 }

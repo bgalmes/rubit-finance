@@ -94,10 +94,11 @@ describe('signed changes', () => {
 })
 
 describe('formatShares', () => {
-  it('shows up to 6 decimals', () => {
+  it('shows up to 10 decimals', () => {
     expect(formatShares('2.500000')).toBe('2.5')
     expect(formatShares('1200')).toBe('1,200')
-    expect(formatShares('0.123456')).toBe('0.123456')
+    expect(formatShares('0.1234567891')).toBe('0.1234567891')
+    expect(formatShares('1E-7')).toBe('0.0000001')
     expect(formatShares(null)).toBe(NOT_AVAILABLE)
   })
 })

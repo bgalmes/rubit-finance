@@ -35,6 +35,15 @@ class MarketDataProvider(Protocol):
         """
         ...
 
+    def close(self, symbol: str, on: date) -> Decimal | None:
+        """The closing price of ``symbol`` on ``on`` (or the last day before), as quoted
+        (it may be in a minor unit such as ``GBp``).
+
+        ``None`` when there is no price. Raises ``MarketDataUnavailable`` when the source
+        can't be reached.
+        """
+        ...
+
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
         """Units of ``currency`` per 1 EUR at the close of ``on`` (or the last day before).
 

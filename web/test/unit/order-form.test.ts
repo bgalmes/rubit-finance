@@ -47,7 +47,8 @@ describe('emptyOrderForm', () => {
 describe('validateOrderForm', () => {
   it('accepts valid forms', () => {
     expect(errorsOf(form())).toEqual([])
-    expect(errorsOf(form({ shares: 0.000001, date: NOW }))).toEqual([])
+    expect(errorsOf(form({ shares: 0.0000000001, date: NOW }))).toEqual([])
+    expect(errorsOf(form({ shares: 1.5e-7, price: 0, fee_eur: 1, tax_eur: 0.1 }))).toEqual([])
   })
 
   it('requires an asset unless it is fixed', () => {
@@ -66,12 +67,16 @@ describe('validateOrderForm', () => {
       'fx_rate:validation.positive',
     ])
     expect(errorsOf(form({ price: 0.000000001 }))).toEqual(['price:validation.priceDecimals'])
+    expect(errorsOf(form({ price: -1, fee_eur: -1 }))).toEqual([
+      'price:validation.nonNegative',
+      'fee_eur:validation.nonNegative',
+    ])
   })
 
   it('checks the shares', () => {
     expect(errorsOf(form({ shares: null }))).toEqual(['shares:validation.required'])
     expect(errorsOf(form({ shares: -1 }))).toEqual(['shares:validation.positive'])
-    expect(errorsOf(form({ shares: 0.0000001 }))).toEqual(['shares:validation.shareDecimals'])
+    expect(errorsOf(form({ shares: 0.00000000001 }))).toEqual(['shares:validation.shareDecimals'])
   })
 })
 
@@ -91,15 +96,19 @@ describe('payloads', () => {
       price: '200',
       fx_rate: '1.25',
       shares: '2.5',
+      fee_eur: '0',
+      tax_eur: '0',
     })
   })
 
   it('builds the update', () => {
-    expect(orderFormToUpdate(form({ side: 'sell' }))).toEqual({
+    expect(orderFormToUpdate(form({ side: 'sell', fee_eur: 1, tax_eur: 0.1 }))).toEqual({
       date: '2026-03-01',
       price: '200',
       fx_rate: '1.25',
       shares: '2.5',
+      fee_eur: '1',
+      tax_eur: '0.1',
     })
   })
 
@@ -111,6 +120,8 @@ describe('payloads', () => {
       shares: 2,
       price: 200,
       fx_rate: 1.25,
+      fee_eur: 1,
+      tax_eur: null,
     })
   })
 })

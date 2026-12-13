@@ -205,6 +205,22 @@
         "title": "AssetMatchOut",
         "type": "object"
       },
+      "AssetSymbolIn": {
+        "description": "The listing to give an asset that has none.",
+        "properties": {
+          "symbol": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "title": "AssetSymbolIn",
+        "type": "object"
+      },
       "AssetType": {
         "description": "The kinds of asset that can be held, named after Yahoo's quote types.",
         "enum": [
@@ -394,6 +410,10 @@
           "type": {
             "$ref": "#/components/schemas/AssetType"
           },
+          "unlisted": {
+            "title": "Unlisted",
+            "type": "boolean"
+          },
           "value_eur": {
             "anyOf": [
               {
@@ -437,9 +457,334 @@
           "pnl_eur",
           "pnl_pct",
           "price_as_of",
-          "stale"
+          "stale",
+          "unlisted"
         ],
         "title": "HoldingOut",
+        "type": "object"
+      },
+      "ImportAction": {
+        "enum": [
+          "import",
+          "replace",
+          "skip"
+        ],
+        "title": "ImportAction",
+        "type": "string"
+      },
+      "ImportCandidateOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AssetType"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "exchange",
+          "type",
+          "currency",
+          "price"
+        ],
+        "title": "ImportCandidateOut",
+        "type": "object"
+      },
+      "ImportChoiceIn": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ImportAction"
+          },
+          "key": {
+            "maxLength": 32,
+            "title": "Key",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "key",
+          "action"
+        ],
+        "title": "ImportChoiceIn",
+        "type": "object"
+      },
+      "ImportFailureOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "reason"
+        ],
+        "title": "ImportFailureOut",
+        "type": "object"
+      },
+      "ImportIn": {
+        "properties": {
+          "content": {
+            "maxLength": 5000000,
+            "title": "Content",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ImportChoiceIn"
+            },
+            "maxItems": 2000,
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "content",
+          "products"
+        ],
+        "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportPreviewIn": {
+        "properties": {
+          "content": {
+            "maxLength": 5000000,
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "ImportPreviewIn",
+        "type": "object"
+      },
+      "ImportPreviewOut": {
+        "properties": {
+          "cash_rows": {
+            "title": "Cash Rows",
+            "type": "integer"
+          },
+          "manual_orders": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Manual Orders",
+            "type": "object"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ImportProductOut"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ImportWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "products",
+          "warnings",
+          "cash_rows",
+          "manual_orders"
+        ],
+        "title": "ImportPreviewOut",
+        "type": "object"
+      },
+      "ImportProductOut": {
+        "properties": {
+          "asset_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Symbol"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ImportCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "estimated_orders": {
+            "title": "Estimated Orders",
+            "type": "integer"
+          },
+          "imported_orders": {
+            "title": "Imported Orders",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "new_orders": {
+            "title": "New Orders",
+            "type": "integer"
+          },
+          "oversold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oversold"
+          },
+          "price_diff_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Diff Pct"
+          },
+          "price_mismatch": {
+            "title": "Price Mismatch",
+            "type": "boolean"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AssetType"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "type",
+          "new_orders",
+          "imported_orders",
+          "estimated_orders",
+          "asset_symbol",
+          "symbol",
+          "candidates",
+          "price_diff_pct",
+          "price_mismatch",
+          "oversold"
+        ],
+        "title": "ImportProductOut",
+        "type": "object"
+      },
+      "ImportResultOut": {
+        "properties": {
+          "already_imported": {
+            "title": "Already Imported",
+            "type": "integer"
+          },
+          "failures": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFailureOut"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "imported_orders": {
+            "title": "Imported Orders",
+            "type": "integer"
+          },
+          "replaced_orders": {
+            "title": "Replaced Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported_orders",
+          "already_imported",
+          "replaced_orders",
+          "failures"
+        ],
+        "title": "ImportResultOut",
+        "type": "object"
+      },
+      "ImportWarningOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TradeWarningKind"
+          },
+          "products": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "products"
+        ],
+        "title": "ImportWarningOut",
         "type": "object"
       },
       "LoanMortgageIn": {
@@ -913,6 +1258,20 @@
             "title": "Date",
             "type": "string"
           },
+          "fee_eur": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fee Eur"
+          },
           "fx_rate": {
             "anyOf": [
               {
@@ -929,7 +1288,7 @@
           "price": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -946,7 +1305,7 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,21}0*$)\\d{0,10}\\.\\d{0,10}0*$)",
                 "type": "string"
               }
             ],
@@ -960,6 +1319,20 @@
             "minLength": 1,
             "title": "Symbol",
             "type": "string"
+          },
+          "tax_eur": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Tax Eur"
           }
         },
         "required": [
@@ -982,6 +1355,11 @@
           "date": {
             "format": "date",
             "title": "Date",
+            "type": "string"
+          },
+          "fee_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fee Eur",
             "type": "string"
           },
           "fx_rate": {
@@ -1014,6 +1392,11 @@
             "title": "Symbol",
             "type": "string"
           },
+          "tax_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tax Eur",
+            "type": "string"
+          },
           "type": {
             "$ref": "#/components/schemas/AssetType"
           },
@@ -1034,7 +1417,9 @@
           "price",
           "currency",
           "fx_rate",
-          "value_eur"
+          "value_eur",
+          "fee_eur",
+          "tax_eur"
         ],
         "title": "OrderOut",
         "type": "object"
@@ -1056,6 +1441,20 @@
             "title": "Date",
             "type": "string"
           },
+          "fee_eur": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fee Eur"
+          },
           "fx_rate": {
             "anyOf": [
               {
@@ -1072,7 +1471,7 @@
           "price": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0.0,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -1089,11 +1488,25 @@
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,21}0*$)\\d{0,10}\\.\\d{0,10}0*$)",
                 "type": "string"
               }
             ],
             "title": "Shares"
+          },
+          "tax_eur": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,19}0*$)\\d{0,10}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Tax Eur"
           }
         },
         "required": [
@@ -1352,6 +1765,16 @@
         "title": "QuoteOut",
         "type": "object"
       },
+      "TradeWarningKind": {
+        "enum": [
+          "bonds",
+          "corporate_action",
+          "cancelled_buy",
+          "unknown_row"
+        ],
+        "title": "TradeWarningKind",
+        "type": "string"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1421,6 +1844,59 @@
         ]
       }
     },
+    "/api/investments/assets/{symbol}/symbol": {
+      "put": {
+        "description": "Give an asset without market data its listing.\n\nIts orders were priced in EUR; for a listing in another currency they're converted at\neach order's date, so what they cost in EUR doesn't change.",
+        "operationId": "set_asset_symbol_api_investments_assets__symbol__symbol_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetSymbolIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Asset Symbol",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
     "/api/investments/fx": {
       "get": {
         "description": "The EUR exchange rate of ``currency`` on ``date``, to pre-fill an order's rate.",
@@ -1477,6 +1953,88 @@
         "summary": "Get Fx Rate",
         "tags": [
           "investments"
+        ]
+      }
+    },
+    "/api/investments/import": {
+      "post": {
+        "operationId": "run_import_api_investments_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Import",
+        "tags": [
+          "import"
+        ]
+      }
+    },
+    "/api/investments/import/preview": {
+      "post": {
+        "operationId": "preview_api_investments_import_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "import"
         ]
       }
     },

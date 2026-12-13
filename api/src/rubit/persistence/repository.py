@@ -10,6 +10,7 @@ from rubit.persistence.models import (
     AmortizationRecord,
     AssetRecord,
     MortgageRecord,
+    OrderExternalIdRecord,
     OrderRecord,
     PriceRecord,
 )
@@ -108,6 +109,12 @@ class AssetRepository:
         self._session.refresh(record)
         return record
 
+    def add(self, record: AssetRecord) -> AssetRecord:
+        """Stage the asset without committing; it gets its id."""
+        self._session.add(record)
+        self._session.flush()
+        return record
+
     def delete_if_unused(self, record: AssetRecord) -> None:
         """Delete the asset when it has no orders left."""
         statement = select(func.count()).where(OrderRecord.asset_id == record.id)
@@ -138,8 +145,35 @@ class OrderRepository:
         return record
 
     def delete(self, record: OrderRecord) -> None:
-        self._session.delete(record)
+        self.remove(record)
         self._session.commit()
+
+    def add(self, record: OrderRecord, external_ids: Iterable[str] = ()) -> OrderRecord:
+        """Stage an imported order and its booking ids without committing."""
+        self._session.add(record)
+        self._session.flush()
+        assert record.id is not None
+        for external_id in external_ids:
+            self._session.add(OrderExternalIdRecord(external_id=external_id, order_id=record.id))
+        return record
+
+    def remove(self, record: OrderRecord) -> None:
+        """Stage the deletion of an order and its booking ids without committing."""
+        statement = select(OrderExternalIdRecord).where(OrderExternalIdRecord.order_id == record.id)
+        for external in self._session.exec(statement):
+            self._session.delete(external)
+        self._session.delete(record)
+        self._session.flush()
+
+    def known_external_ids(self, external_ids: Sequence[str]) -> set[str]:
+        """Those of ``external_ids`` that were already imported."""
+        column = col(OrderExternalIdRecord.external_id)
+        statement = select(column).where(column.in_(external_ids))
+        return set(self._session.exec(statement))
+
+    def imported_ids(self) -> set[int]:
+        """Ids of the orders that came from a broker file."""
+        return set(self._session.exec(select(OrderExternalIdRecord.order_id)))
 
 
 class PriceRepository:

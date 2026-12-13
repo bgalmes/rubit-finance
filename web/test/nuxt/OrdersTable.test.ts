@@ -15,6 +15,14 @@ describe('OrdersTable', () => {
     ])
   })
 
+  it('adds up fees and taxes', async () => {
+    const wrapper = await mountSuspended(OrdersTable, {
+      props: { orders: [santanderSell, { ...appleBuy, tax_eur: '0.1' }] },
+    })
+    const fees = wrapper.findAll('tbody tr').map(tr => tr.findAll('td')[7]!.text())
+    expect(fees).toEqual(['—', '€1.10'])
+  })
+
   it('shows an empty message', async () => {
     const wrapper = await mountSuspended(OrdersTable, { props: { orders: [] } })
     expect(wrapper.text()).toContain('No orders yet')

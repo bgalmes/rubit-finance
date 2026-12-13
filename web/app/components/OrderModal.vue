@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, FormSubmitEvent } from '@nuxt/ui'
-import type { AssetMatch, AssetQuote, AssetType, FxRate, Holding, Order, OrderSide } from '~/types/api'
+import type { AssetMatch, AssetQuote, FxRate, Holding, Order, OrderSide } from '~/types/api'
 import {
   emptyOrderForm,
   MAX_PRICE_DECIMALS,
@@ -13,8 +13,7 @@ import {
   type OrderFormState,
 } from '~/utils/order-form'
 
-const SEARCH_DEBOUNCE_MS = 300
-const FIELDS: OrderField[] = ['symbol', 'date', 'shares', 'price', 'fx_rate']
+const FIELDS: OrderField[] = ['symbol', 'date', 'shares', 'price', 'fx_rate', 'fee_eur', 'tax_eur']
 
 const props = defineProps<{
   /** The order to edit; `null` to place a new one. */
@@ -57,73 +56,12 @@ function errorText(error: unknown): string {
 
 const held = computed(() => props.holdings.find(h => h.symbol === state.symbol) ?? null)
 
-// Asset search (buys): debounced, and only the latest answer is used.
-const searchTerm = ref('')
-const searching = ref(false)
-const matches = ref<AssetMatch[]>([])
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-let searchRequest = 0
-
-watch(searchTerm, (term) => {
-  clearTimeout(searchTimer)
-  const query = term.trim()
-  if (!query) {
-    matches.value = []
-    searching.value = false
-    return
-  }
-  searching.value = true
-  searchTimer = setTimeout(async () => {
-    const request = ++searchRequest
-    try {
-      const found = await props.search(query)
-      if (request === searchRequest) {
-        matches.value = found
-        generalError.value = null
-      }
-    }
-    catch (error) {
-      if (request === searchRequest) {
-        matches.value = []
-        generalError.value = errorText(error)
-      }
-    }
-    finally {
-      if (request === searchRequest) searching.value = false
-    }
-  }, SEARCH_DEBOUNCE_MS)
-})
-onBeforeUnmount(() => clearTimeout(searchTimer))
-
-// The picked asset stays listed (and its label shown) while the user searches again.
-const picked = ref<AssetMatch | null>(null)
-watch(() => state.symbol, (symbol) => {
-  picked.value = matches.value.find(match => match.symbol === symbol) ?? (symbol ? picked.value : null)
-})
-
-const searchItems = computed(() =>
-  [
-    ...(picked.value && !matches.value.some(m => m.symbol === picked.value?.symbol) ? [picked.value] : []),
-    ...matches.value,
-  ].map(match => ({
-    label: match.name,
-    description: [match.symbol, match.exchange].filter(Boolean).join(' · '),
-    value: match.symbol,
-    assetType: match.type,
-  })),
-)
-
 const heldItems = computed(() =>
   props.holdings.map(holding => ({
     label: `${holding.name} (${holding.symbol})`,
     value: holding.symbol,
   })),
 )
-
-function typeLabel(item: unknown): string {
-  const assetType = (item as { assetType?: AssetType } | null)?.assetType
-  return assetType ? t(`investments.type.${assetType}`) : ''
-}
 
 const fixedAssetLabel = computed(() => {
   if (props.order) return { name: props.order.name, symbol: props.order.symbol }
@@ -199,9 +137,6 @@ watch(open, async (isOpen) => {
   if (!isOpen) return
   resetting = true
   Object.assign(state, props.order ? orderToForm(props.order) : emptyOrderForm(props.side, props.symbol ?? undefined))
-  searchTerm.value = ''
-  matches.value = []
-  picked.value = null
   generalError.value = null
   fxError.value = null
   fxLoading.value = false
@@ -275,30 +210,12 @@ async function onSubmit(event: FormSubmitEvent<OrderFormState>) {
             :placeholder="t('investments.order.pickHeld')"
             class="w-full"
           />
-          <USelectMenu
+          <AssetSearch
             v-else
             v-model="state.symbol"
-            v-model:search-term="searchTerm"
-            :items="searchItems"
-            value-key="value"
-            ignore-filter
-            :loading="searching"
-            :placeholder="t('investments.order.searchPlaceholder')"
-            :search-input="{ placeholder: t('investments.order.searchPlaceholder') }"
-            class="w-full"
-          >
-            <template #item-trailing="{ item }">
-              <UBadge
-                :label="typeLabel(item)"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-              />
-            </template>
-            <template #empty>
-              {{ searchTerm.trim() ? t('investments.order.noResults') : t('investments.order.typeToSearch') }}
-            </template>
-          </USelectMenu>
+            :search="search"
+            @error="error => generalError = error === null ? null : errorText(error)"
+          />
         </UFormField>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -356,6 +273,25 @@ async function onSubmit(event: FormSubmitEvent<OrderFormState>) {
             class="w-full"
           />
         </UFormField>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField
+            v-for="field in (['fee_eur', 'tax_eur'] as const)"
+            :key="field"
+            :label="t(`investments.order.${field}`)"
+            :name="field"
+          >
+            <UInputNumber
+              v-model="state[field]"
+              :format-options="{ maximumFractionDigits: MAX_PRICE_DECIMALS }"
+              locale="en"
+              :min="0"
+              :step="1"
+              :step-snapping="false"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
 
         <UAlert v-if="generalError" color="error" variant="subtle" :title="generalError" />
 

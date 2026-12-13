@@ -82,12 +82,21 @@ async function remove(order: Order) {
           {{ t('investments.orders.title') }}
         </h1>
       </div>
-      <USelect
-        v-model="filter"
-        :items="assetItems"
-        :aria-label="t('investments.orders.filter')"
-        class="min-w-56"
-      />
+      <div class="flex flex-wrap gap-2">
+        <USelect
+          v-model="filter"
+          :items="assetItems"
+          :aria-label="t('investments.orders.filter')"
+          class="min-w-56"
+        />
+        <UButton
+          icon="i-lucide-upload"
+          color="neutral"
+          variant="outline"
+          :label="t('investments.import.button')"
+          to="/investments/import"
+        />
+      </div>
     </div>
 
     <UAlert

@@ -2,7 +2,7 @@
 // Field names match the API so server-side 422 errors map onto the same fields.
 import type { Order, OrderInput, OrderSide, OrderUpdateInput } from '../types/api'
 
-export const MAX_SHARE_DECIMALS = 6
+export const MAX_SHARE_DECIMALS = 10
 export const MAX_PRICE_DECIMALS = 8
 
 export interface OrderFormState {
@@ -15,9 +15,12 @@ export interface OrderFormState {
   price: number | null
   /** Units of the asset's currency per 1 EUR; 1 for EUR assets. */
   fx_rate: number | null
+  /** Optional, in EUR. */
+  fee_eur: number | null
+  tax_eur: number | null
 }
 
-export type OrderField = 'symbol' | 'date' | 'shares' | 'price' | 'fx_rate'
+export type OrderField = 'symbol' | 'date' | 'shares' | 'price' | 'fx_rate' | 'fee_eur' | 'tax_eur'
 
 /** `message` is an i18n key under `validation.*`. */
 export interface OrderFormError {
@@ -39,6 +42,8 @@ export function emptyOrderForm(side: OrderSide = 'buy', symbol?: string): OrderF
     shares: null,
     price: null,
     fx_rate: null,
+    fee_eur: null,
+    tax_eur: null,
   }
 }
 
@@ -51,13 +56,16 @@ export function orderToForm(order: Order): OrderFormState {
     shares: Number(order.shares),
     price: Number(order.price),
     fx_rate: Number(order.fx_rate),
+    fee_eur: Number(order.fee_eur) || null,
+    tax_eur: Number(order.tax_eur) || null,
   }
 }
 
 function decimals(value: number): number {
-  const [, fraction = ''] = String(value).split('.')
-  // Exponent notation (1e-7) always has too many decimals.
-  return String(value).includes('e') ? Infinity : fraction.length
+  // Small numbers are written with an exponent: 1.5e-7 has 8 decimals.
+  const [mantissa = '', exponent = '0'] = String(value).split('e')
+  const [, fraction = ''] = mantissa.split('.')
+  return Math.max(0, fraction.length - Number(exponent))
 }
 
 function checkPositive(
@@ -81,16 +89,29 @@ export function validateOrderForm(
   if (!editing && !state.symbol) errors.push({ name: 'symbol', message: 'validation.required' })
   if (!state.date) errors.push({ name: 'date', message: 'validation.required' })
   else if (state.date > now) errors.push({ name: 'date', message: 'validation.notFuture' })
-  checkPositive(errors, 'price', state.price, MAX_PRICE_DECIMALS, 'validation.priceDecimals')
+  // Units received for free have price 0.
+  if (state.price === null) errors.push({ name: 'price', message: 'validation.required' })
+  else if (state.price < 0) errors.push({ name: 'price', message: 'validation.nonNegative' })
+  else if (decimals(state.price) > MAX_PRICE_DECIMALS) {
+    errors.push({ name: 'price', message: 'validation.priceDecimals' })
+  }
   checkPositive(errors, 'fx_rate', state.fx_rate, MAX_PRICE_DECIMALS, 'validation.priceDecimals')
   checkPositive(errors, 'shares', state.shares, MAX_SHARE_DECIMALS, 'validation.shareDecimals')
+  for (const name of ['fee_eur', 'tax_eur'] as const) {
+    const value = state[name]
+    if (value === null) continue
+    if (value < 0) errors.push({ name, message: 'validation.nonNegative' })
+    else if (decimals(value) > MAX_PRICE_DECIMALS) {
+      errors.push({ name, message: 'validation.priceDecimals' })
+    }
+  }
   return errors
 }
 
 /** The order's value in EUR, as a preview: shares · price / fx_rate. */
 export function previewValue(state: OrderFormState): number | null {
   const { shares, price, fx_rate: rate } = state
-  if (!shares || !price || !rate || shares <= 0 || price <= 0 || rate <= 0) return null
+  if (!shares || price === null || !rate || shares <= 0 || price < 0 || rate <= 0) return null
   return shares * price / rate
 }
 
@@ -101,6 +122,8 @@ export function orderFormToUpdate(state: OrderFormState): OrderUpdateInput {
     price: String(state.price ?? 0),
     fx_rate: String(state.fx_rate ?? 0),
     shares: String(state.shares ?? 0),
+    fee_eur: String(state.fee_eur ?? 0),
+    tax_eur: String(state.tax_eur ?? 0),
   }
 }
 

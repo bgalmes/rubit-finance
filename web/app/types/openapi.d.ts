@@ -21,6 +21,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investments/assets/{symbol}/symbol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Asset Symbol
+         * @description Give an asset without market data its listing.
+         *
+         *     Its orders were priced in EUR; for a listing in another currency they're converted at
+         *     each order's date, so what they cost in EUR doesn't change.
+         */
+        put: operations["set_asset_symbol_api_investments_assets__symbol__symbol_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investments/fx": {
         parameters: {
             query?: never;
@@ -35,6 +58,40 @@ export interface paths {
         get: operations["get_fx_rate_api_investments_fx_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Import */
+        post: operations["run_import_api_investments_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_investments_import_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -258,6 +315,14 @@ export interface components {
             type: components["schemas"]["AssetType"];
         };
         /**
+         * AssetSymbolIn
+         * @description The listing to give an asset that has none.
+         */
+        AssetSymbolIn: {
+            /** Symbol */
+            symbol: string;
+        };
+        /**
          * AssetType
          * @description The kinds of asset that can be held, named after Yahoo's quote types.
          * @enum {string}
@@ -318,10 +383,116 @@ export interface components {
             /** Symbol */
             symbol: string;
             type: components["schemas"]["AssetType"];
+            /** Unlisted */
+            unlisted: boolean;
             /** Value Eur */
             value_eur: string | null;
             /** Weight Pct */
             weight_pct: string | null;
+        };
+        /**
+         * ImportAction
+         * @enum {string}
+         */
+        ImportAction: "import" | "replace" | "skip";
+        /** ImportCandidateOut */
+        ImportCandidateOut: {
+            /** Currency */
+            currency: string;
+            /** Exchange */
+            exchange: string;
+            /** Name */
+            name: string;
+            /** Price */
+            price: string;
+            /** Symbol */
+            symbol: string;
+            type: components["schemas"]["AssetType"];
+        };
+        /** ImportChoiceIn */
+        ImportChoiceIn: {
+            action: components["schemas"]["ImportAction"];
+            /** Key */
+            key: string;
+            /** Symbol */
+            symbol?: string | null;
+        };
+        /** ImportFailureOut */
+        ImportFailureOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ImportIn */
+        ImportIn: {
+            /** Content */
+            content: string;
+            /** Products */
+            products: components["schemas"]["ImportChoiceIn"][];
+        };
+        /** ImportPreviewIn */
+        ImportPreviewIn: {
+            /** Content */
+            content: string;
+        };
+        /** ImportPreviewOut */
+        ImportPreviewOut: {
+            /** Cash Rows */
+            cash_rows: number;
+            /** Manual Orders */
+            manual_orders: {
+                [key: string]: number;
+            };
+            /** Products */
+            products: components["schemas"]["ImportProductOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["ImportWarningOut"][];
+        };
+        /** ImportProductOut */
+        ImportProductOut: {
+            /** Asset Symbol */
+            asset_symbol: string | null;
+            /** Candidates */
+            candidates: components["schemas"]["ImportCandidateOut"][];
+            /** Estimated Orders */
+            estimated_orders: number;
+            /** Imported Orders */
+            imported_orders: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** New Orders */
+            new_orders: number;
+            /** Oversold */
+            oversold: string | null;
+            /** Price Diff Pct */
+            price_diff_pct: string | null;
+            /** Price Mismatch */
+            price_mismatch: boolean;
+            /** Symbol */
+            symbol: string | null;
+            type: components["schemas"]["AssetType"];
+        };
+        /** ImportResultOut */
+        ImportResultOut: {
+            /** Already Imported */
+            already_imported: number;
+            /** Failures */
+            failures: components["schemas"]["ImportFailureOut"][];
+            /** Imported Orders */
+            imported_orders: number;
+            /** Replaced Orders */
+            replaced_orders: number;
+        };
+        /** ImportWarningOut */
+        ImportWarningOut: {
+            kind: components["schemas"]["TradeWarningKind"];
+            /** Products */
+            products: string[];
         };
         /** LoanMortgageIn */
         LoanMortgageIn: {
@@ -449,6 +620,11 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Fee Eur
+             * @default 0
+             */
+            fee_eur: number | string;
             /** Fx Rate */
             fx_rate: number | string;
             /** Price */
@@ -458,6 +634,11 @@ export interface components {
             side: components["schemas"]["OrderSide"];
             /** Symbol */
             symbol: string;
+            /**
+             * Tax Eur
+             * @default 0
+             */
+            tax_eur: number | string;
         };
         /** OrderOut */
         OrderOut: {
@@ -468,6 +649,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Fee Eur */
+            fee_eur: string;
             /** Fx Rate */
             fx_rate: string;
             /** Id */
@@ -481,6 +664,8 @@ export interface components {
             side: components["schemas"]["OrderSide"];
             /** Symbol */
             symbol: string;
+            /** Tax Eur */
+            tax_eur: string;
             type: components["schemas"]["AssetType"];
             /** Value Eur */
             value_eur: string;
@@ -500,12 +685,22 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Fee Eur
+             * @default 0
+             */
+            fee_eur: number | string;
             /** Fx Rate */
             fx_rate: number | string;
             /** Price */
             price: number | string;
             /** Shares */
             shares: number | string;
+            /**
+             * Tax Eur
+             * @default 0
+             */
+            tax_eur: number | string;
         };
         /**
          * PaymentFrequency
@@ -576,6 +771,11 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /**
+         * TradeWarningKind
+         * @enum {string}
+         */
+        TradeWarningKind: "bonds" | "corporate_action" | "cancelled_buy" | "unknown_row";
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -618,6 +818,41 @@ export interface operations {
             };
         };
     };
+    set_asset_symbol_api_investments_assets__symbol__symbol_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetSymbolIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_fx_rate_api_investments_fx_get: {
         parameters: {
             query: {
@@ -639,6 +874,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FxRateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_import_api_investments_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_investments_import_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewOut"];
                 };
             };
             /** @description Validation Error */

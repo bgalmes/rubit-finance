@@ -72,7 +72,7 @@ const signedPercentFormatter = new Intl.NumberFormat('en', {
   maximumFractionDigits: 2,
   signDisplay: 'exceptZero',
 })
-const sharesFormatter = new Intl.NumberFormat('en', { maximumFractionDigits: 6 })
+const sharesFormatter = new Intl.NumberFormat('en', { maximumFractionDigits: 10 })
 const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -121,7 +121,7 @@ export function formatSignedPercent(value: Numeric): string {
   return n === null ? NOT_AVAILABLE : signedPercentFormatter.format(n / 100)
 }
 
-/** A number of shares, up to 6 decimals: `"2.500000"` → `"2.5"`, `"1200"` → `"1,200"`. */
+/** A number of shares, up to 10 decimals: `"2.500000"` → `"2.5"`, `"1200"` → `"1,200"`. */
 export function formatShares(value: Numeric): string {
   const n = toNumber(value)
   return n === null ? NOT_AVAILABLE : sharesFormatter.format(n)

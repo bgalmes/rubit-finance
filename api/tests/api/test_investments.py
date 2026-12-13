@@ -115,7 +115,22 @@ class TestCreateOrder:
             "currency": "USD",
             "fx_rate": "1.25",
             "value_eur": "400.00",
+            "fee_eur": "0",
+            "tax_eur": "0",
         }
+
+    def test_fee_and_tax_add_to_the_cost(self, client: TestClient) -> None:
+        payload = order_payload("SAN.MC", "10", price="5") | {"fee_eur": "1", "tax_eur": "0.1"}
+        assert client.post(ORDERS, json=payload).status_code == 201
+        found = holding(client, "SAN.MC")
+        assert found["invested_eur"] == "51.10"
+        assert found["avg_price"] == "5.000000"
+        assert found["pnl_eur"] == "-1.10"
+
+    def test_ten_share_decimals_and_free_units(self, client: TestClient) -> None:
+        body = place(client, "SAN.MC", "0.0000000001", price="0")
+        assert Decimal(body["shares"]) == Decimal("0.0000000001")
+        assert holding(client, "SAN.MC")["invested_eur"] == "0.00"
 
     def test_shares_are_required(self, client: TestClient) -> None:
         payload = order_payload("AAPL")
@@ -142,9 +157,11 @@ class TestCreateOrder:
         [
             ("shares", "0"),
             ("shares", "-1"),
-            ("shares", "0.0000001"),
+            ("shares", "0.00000000001"),
             ("shares", "abc"),
-            ("price", "0"),
+            ("price", "-1"),
+            ("fee_eur", "-1"),
+            ("tax_eur", "-0.1"),
             ("fx_rate", "0"),
             ("side", "hold"),
         ],
@@ -522,4 +539,46 @@ def test_legacy_holdings_table_is_dropped(tmp_path: Path) -> None:
     engine = create_db_engine(path)
     assert "holdings" not in inspect(engine).get_table_names()
     assert {"assets", "market_orders"} <= set(inspect(engine).get_table_names())
+    engine.dispose()
+
+
+def test_upgrading_a_database_keeps_its_orders(tmp_path: Path) -> None:
+    path = tmp_path / "rubit.db"
+    old = create_engine(f"sqlite:///{path}")
+    with old.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE assets (id INTEGER PRIMARY KEY, symbol VARCHAR NOT NULL UNIQUE,"
+                " name VARCHAR NOT NULL, exchange VARCHAR NOT NULL, type VARCHAR NOT NULL,"
+                " currency VARCHAR NOT NULL, created_at DATETIME NOT NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE market_orders (id INTEGER PRIMARY KEY, asset_id INTEGER NOT NULL,"
+                " side VARCHAR NOT NULL, date DATE NOT NULL, shares VARCHAR NOT NULL,"
+                " price VARCHAR NOT NULL, fx_rate VARCHAR NOT NULL, created_at DATETIME NOT NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO assets VALUES (1, 'SAN.MC', 'Santander', 'Madrid', 'EQUITY', 'EUR',"
+                " '2026-01-01 00:00:00')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO market_orders VALUES (1, 1, 'BUY', '2026-01-02', '2', '5', '1',"
+                " '2026-01-02 00:00:00')"
+            )
+        )
+    old.dispose()
+
+    engine = create_db_engine(path)
+    with Session(engine) as session:
+        asset = AssetRepository(session).all()[0]
+        order = OrderRepository(session).all()[0]
+        assert (asset.isin, asset.unlisted) == (None, False)
+        assert (order.shares, order.fee_eur, order.tax_eur) == (2, 0, 0)
+    assert "order_external_ids" in inspect(engine).get_table_names()
     engine.dispose()
