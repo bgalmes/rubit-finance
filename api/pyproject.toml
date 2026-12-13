@@ -1,6 +1,6 @@
 [project]
 name = "rubit-finance"
-version = "0.1.0"
+version = "0.1.0-rc.1"
 description = "Personal finance tools. MVP: mortgage calculator with French amortization."
 authors = [
     { name = "bgalmes", email = "bernatgalmesrules@gmail.com" }
