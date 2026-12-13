@@ -51,6 +51,9 @@ jobs:
             echo "No releasable commits since the last release."
             echo "version=" >> "$GITHUB_OUTPUT"
           else
+            # The lockfile records the project's own version: keep it in the release commit.
+            uv lock
+            git commit --amend --no-edit uv.lock
             echo "version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')" >> "$GITHUB_OUTPUT"
           fi
       - name: Open or update the release PR
