@@ -34,7 +34,7 @@ jobs:
       - name: Check there is a release candidate to promote
         working-directory: api
         run: |
-          current="$(uv version --short)"
+          current="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           if [[ "$current" != *-rc.* ]]; then
             echo "::error::main is at ${current}, which is not a release candidate."
             exit 1
@@ -44,9 +44,11 @@ jobs:
         working-directory: api
         run: |
           git switch -C release/promote
-          uvx --from python-semantic-release semantic-release version \
+          # Hide GITHUB_OUTPUT from semantic-release: with --no-tag it never sets commit_sha,
+          # then fails writing its own step outputs. We set the outputs we need below.
+          env -u GITHUB_OUTPUT uvx --from python-semantic-release semantic-release version \
             --no-tag --no-push --no-vcs-release --skip-build
-          echo "version=$(uv version --short)" >> "$GITHUB_OUTPUT"
+          echo "version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')" >> "$GITHUB_OUTPUT"
       - name: Open the promotion PR
         env:
           VERSION: ${{ steps.bump.outputs.version }}
