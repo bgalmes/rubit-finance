@@ -105,7 +105,8 @@ describe('formatShares', () => {
 
 describe('formatDateTime', () => {
   it('formats ISO date-times', () => {
-    expect(formatDateTime('2026-12-12T10:00:00Z')).toMatch(/12 Dec 2026, \d{2}:\d{2}/)
+    // Shown in the user's time zone: 10:00 local is the same text wherever the tests run.
+    expect(formatDateTime(new Date(2026, 11, 12, 10, 0).toISOString())).toBe('12 Dec 2026, 10:00')
     expect(formatDateTime(null)).toBe(NOT_AVAILABLE)
     expect(formatDateTime('nope')).toBe(NOT_AVAILABLE)
   })

@@ -16,6 +16,7 @@ export default defineConfig({
           name: 'nuxt',
           include: ['test/nuxt/**/*.test.ts'],
           environment: 'nuxt',
+          setupFiles: ['test/nuxt/setup.ts'],
           // Booting the Nuxt environment can take >10s (the default) on slower machines and CI.
           hookTimeout: 60000,
         },
