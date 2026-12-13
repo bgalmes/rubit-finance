@@ -96,10 +96,13 @@ def test_a_byte_order_mark_is_ignored() -> None:
         ("", "missing the columns datetime"),
         ("a,b\n1,2\n", "isn't a Trade Republic"),
         (export(row(shares="many")), "Line 2"),
+        (export(row(shares="NaN")), "Line 2"),
         (export(row(shares="0")), "Line 2"),
         (export(row(price="-1")), "Line 2"),
         (export(row(date="today")), "Line 2"),
         (export(row(symbol="")), "no ISIN"),
+        # A field over the csv module's size limit.
+        (export(row(name="x" * 200_000)), "isn't a valid CSV file"),
     ],
 )
 def test_unreadable_files(content: str, message: str) -> None:
