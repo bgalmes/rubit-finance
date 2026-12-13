@@ -48,6 +48,9 @@ jobs:
           # then fails writing its own step outputs. We set the outputs we need below.
           env -u GITHUB_OUTPUT uvx --from python-semantic-release semantic-release version \
             --no-tag --no-push --no-vcs-release --skip-build
+          # The lockfile records the project's own version: keep it in the release commit.
+          uv lock
+          git commit --amend --no-edit uv.lock
           echo "version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')" >> "$GITHUB_OUTPUT"
       - name: Open the promotion PR
         env:
