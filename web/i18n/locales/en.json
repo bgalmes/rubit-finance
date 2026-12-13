@@ -240,6 +240,41 @@
       }
     },
     "unlisted": "No market data",
+    "asset": {
+      "notHeld": "You don't hold this asset any more.",
+      "loading": "Loading price history…",
+      "table": "Show as table",
+      "date": "Date",
+      "value": {
+        "title": "Investment value",
+        "range": "Period",
+        "ranges": { "1m": "1M", "6m": "6M", "1y": "1Y", "ytd": "YTD", "max": "Max" },
+        "value": "Value",
+        "invested": "Invested",
+        "weekly": "One point per week.",
+        "empty": "There isn't enough price history to draw yet."
+      },
+      "projection": {
+        "title": "Scenarios (simulated)",
+        "monthly": "Monthly contribution (EUR)",
+        "horizon": "Horizon",
+        "years": "{n} year | {n} years",
+        "series": {
+          "p90": "Optimistic",
+          "p50": "Expected",
+          "p10": "Pessimistic",
+          "contributed": "Contributed"
+        },
+        "basis": "From the price in euros since {date}: {return} a year, volatility {volatility}.",
+        "capped": "The history shows {measured} a year, which is capped to 15% up or down.",
+        "disclaimer": "In 2,000 simulated futures, 1 in 10 ends below Pessimistic and 1 in 10 above Optimistic. It isn't a prediction: past returns don't guarantee future ones.",
+        "reason": {
+          "unlisted": "There's no market data for this asset, so there are no scenarios. Set its symbol on the portfolio page.",
+          "not_held": "Scenarios are only shown for assets you hold.",
+          "short_history": "Scenarios need at least a year of price history, and Yahoo Finance sent less for this asset."
+        }
+      }
+    },
     "setSymbol": {
       "button": "Set symbol",
       "title": "Market data for “{name}”",

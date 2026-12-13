@@ -2,6 +2,7 @@ import type {
   AssetMatch,
   AssetQuote,
   FxRate,
+  HistoryRange,
   ImportChoiceInput,
   ImportPreview,
   ImportResult,
@@ -9,6 +10,8 @@ import type {
   OrderInput,
   OrderUpdateInput,
   Portfolio,
+  Projection,
+  ValueHistory,
 } from '~/types/api'
 
 const BASE = '/api/investments'
@@ -20,6 +23,14 @@ export function useInvestmentsApi() {
     quote: (symbol: string) => $fetch<AssetQuote>(`${BASE}/quote`, { query: { symbol } }),
     fxRate: (currency: string, date: string) =>
       $fetch<FxRate>(`${BASE}/fx`, { query: { currency, date } }),
+    history: (symbol: string, range: HistoryRange) =>
+      $fetch<ValueHistory>(`${BASE}/assets/${encodeURIComponent(symbol)}/history`, {
+        query: { range },
+      }),
+    projection: (symbol: string, years: number, monthly: number) =>
+      $fetch<Projection>(`${BASE}/assets/${encodeURIComponent(symbol)}/projection`, {
+        query: { years, monthly },
+      }),
     orders: (symbol?: string) =>
       $fetch<Order[]>(`${BASE}/orders`, { query: symbol ? { symbol } : {} }),
     createOrder: (body: OrderInput) =>

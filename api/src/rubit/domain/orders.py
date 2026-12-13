@@ -10,7 +10,7 @@ A buy's fee and tax (in EUR) are part of its EUR cost, but not of the average pr
 sell's only reduce what the sale brought in, so they don't change the position.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -68,39 +68,69 @@ def _sort_key(order: Order) -> tuple[date, int, int]:
     return (order.date, 0 if order.side is OrderSide.BUY else 1, order.id)
 
 
+def _apply(current: Position, order: Order) -> Position | None:
+    """``current`` after ``order``; ``None`` when the order sells it out.
+
+    Raises ``OversoldError`` when a sell takes more shares than are held.
+    """
+    if order.side is OrderSide.BUY:
+        return Position(
+            symbol=order.symbol,
+            shares=current.shares + order.shares,
+            cost_eur=current.cost_eur
+            + order_value_eur(order.shares, order.price, order.fx_rate)
+            + order.fee_eur
+            + order.tax_eur,
+            cost_native=current.cost_native + order.shares * order.price,
+        )
+    if order.shares > current.shares:
+        raise OversoldError(order, current.shares)
+    left = current.shares - order.shares
+    if left == ZERO:
+        return None
+    kept = left / current.shares
+    return Position(
+        symbol=order.symbol,
+        shares=left,
+        cost_eur=current.cost_eur * kept,
+        cost_native=current.cost_native * kept,
+    )
+
+
+def _steps(orders: Iterable[Order]) -> Iterator[tuple[Order, Position | None]]:
+    """Each order, in the order they apply, with the position of its asset after it."""
+    positions: dict[str, Position] = {}
+    for order in sorted(orders, key=_sort_key):
+        current = positions.get(order.symbol) or Position(order.symbol, ZERO, ZERO, ZERO)
+        position = _apply(current, order)
+        if position is None:
+            positions.pop(order.symbol, None)
+        else:
+            positions[order.symbol] = position
+        yield order, position
+
+
 def replay(orders: Iterable[Order]) -> dict[str, Position]:
     """The open positions after ``orders``, keyed by symbol; sold-out assets are left out.
 
     Raises ``OversoldError`` for the first sell that takes more shares than are held.
     """
     positions: dict[str, Position] = {}
-    for order in sorted(orders, key=_sort_key):
-        current = positions.get(order.symbol) or Position(order.symbol, ZERO, ZERO, ZERO)
-        if order.side is OrderSide.BUY:
-            positions[order.symbol] = Position(
-                symbol=order.symbol,
-                shares=current.shares + order.shares,
-                cost_eur=current.cost_eur
-                + order_value_eur(order.shares, order.price, order.fx_rate)
-                + order.fee_eur
-                + order.tax_eur,
-                cost_native=current.cost_native + order.shares * order.price,
-            )
-            continue
-        if order.shares > current.shares:
-            raise OversoldError(order, current.shares)
-        left = current.shares - order.shares
-        if left == ZERO:
+    for order, position in _steps(orders):
+        if position is None:
             positions.pop(order.symbol, None)
-            continue
-        kept = left / current.shares
-        positions[order.symbol] = Position(
-            symbol=order.symbol,
-            shares=left,
-            cost_eur=current.cost_eur * kept,
-            cost_native=current.cost_native * kept,
-        )
+        else:
+            positions[order.symbol] = position
     return positions
+
+
+def position_steps(orders: Iterable[Order]) -> list[tuple[date, Position | None]]:
+    """The position of one asset at the end of each day it has orders, oldest first.
+
+    ``orders`` are all of the same asset; ``None`` stands for sold out.
+    """
+    by_day = {order.date: position for order, position in _steps(orders)}
+    return list(by_day.items())
 
 
 def order_value_eur(shares: Decimal, price: Decimal, fx_rate: Decimal) -> Decimal:

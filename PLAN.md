@@ -224,7 +224,17 @@ A table with one row per asset held, sorted by value in EUR (largest first) and 
 * Unrealized gain, in EUR and %.
 * Weight: the asset's share of the total portfolio value, in %.
 
-From the page the user places a buy or a sell, sells a held asset from its row, and opens the orders of an asset.
+From the page the user places a buy or a sell, sells a held asset from its row, and opens the orders of an asset. Clicking a row, or the asset's name, opens its details page.
+
+#### Asset details page
+
+It shows the asset's name, ticker, exchange and type, the figures of its row, two charts and its orders, which can be edited and deleted. An asset that is sold out keeps its orders and value history, without figures.
+
+**Investment value**: two lines, the **value** (EUR) of the shares held on each day and the **invested** amount (EUR cost, a step at each order). The period is 1M, 6M, 1Y, YTD or Max (from the first order, the default); over two years, one point per week.
+
+**Scenarios**: how the value could evolve from today's, month by month, over 1, 5, 10 (default) or 20 years, with an optional monthly contribution (EUR). Three lines (Pessimistic, Expected, Optimistic), a band between the outer two and a dashed line of what was contributed (today's value plus the contributions).
+
+Both charts also offer their figures as a table. An asset without market data has its value chart drawn from its order prices, and no scenarios. Nor are there scenarios with less than a year of price history. The price history isn't stored: it's cached in memory for an hour, and when Yahoo can't be reached the charts say so while the figures and orders still show.
 
 #### Calculations
 
@@ -245,6 +255,17 @@ Notation: for an asset quoted in currency `C`, `fx` is the number of units of `C
 * **Weight** = value / total value · 100.
 
 Money is computed with `Decimal` at full precision and rounded to 2 decimals (half-up) when shown; percentages are rounded to 2 decimals.
+
+**Value history.** For each calendar day, the shares held that day × the day's close in EUR; a day without a close or exchange rate keeps the last one. Today's point is the live value, the same as the portfolio's.
+
+**Scenarios.** From the daily EUR closes of the last 10 years (so exchange-rate moves count):
+
+* `μ` and `σ` are the annualized mean and standard deviation of the log-returns. The closes per year are measured from the data (about 252 for stocks, 365 for crypto).
+* The annual return used is `exp(μ) − 1`, capped to [−15%, +15%]; the page says when it was capped. `σ` is used as measured.
+* 2,000 monthly paths are simulated (log-normal, fixed random seed, so the same inputs give the same result), adding the contribution at the end of each month.
+* Pessimistic, Expected and Optimistic are the 10th, 50th and 90th percentiles of each month.
+
+Closes are adjusted for splits, not for dividends. Orders entered before a split don't match them: the history, like the current value, needs the shares of after the split.
 
 #### Market data freshness
 
@@ -341,6 +362,8 @@ Endpoints:
 | POST   | `/api/investments/import/preview`  | What a Trade Republic export would import, with the proposed listings. |
 | POST   | `/api/investments/import`          | Import it, with a listing and an action per product.      |
 | PUT    | `/api/investments/assets/{symbol}/symbol` | Give an asset without market data its listing.     |
+| GET    | `/api/investments/assets/{symbol}/history?range=…` | An asset's value and invested amount, day by day. |
+| GET    | `/api/investments/assets/{symbol}/projection?years=…&monthly=…` | The scenarios of an asset held. |
 
 * Decimal amounts are serialized as strings to avoid losing precision.
 * The OpenAPI schema is used to generate the TypeScript types for the frontend (`openapi-typescript`).
@@ -371,6 +394,7 @@ Pages:
 | `/compare`              | Select mortgages and show the comparison table.  |
 | `/investments`          | Portfolio: assets held, valued in EUR; buy and sell. |
 | `/investments/orders`   | Market orders: list (filter by asset), edit and delete. |
+| `/investments/assets/[symbol]` | Asset details: figures, value history, scenarios and orders. |
 
 * Amounts are formatted with `Intl.NumberFormat('en', { style: 'currency', currency: 'EUR' })`.
 

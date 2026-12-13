@@ -96,6 +96,9 @@ class YahooMarketData:
     def close(self, symbol: str, on: date) -> Decimal | None:
         return _last_close(symbol, on)
 
+    def history(self, symbol: str, start: date) -> list[tuple[date, Decimal]]:
+        return _closes(symbol, start, raise_errors=True)
+
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
         major = major_currency(currency)
         if major == EUR:
@@ -103,22 +106,37 @@ class YahooMarketData:
         return _last_close(f"{EUR}{major}=X", on)
 
 
-def _last_close(symbol: str, on: date) -> Decimal | None:
-    """The last close of ``symbol`` up to ``on``, not adjusted for dividends."""
+def _closes(
+    symbol: str, start: date, end: date | None = None, *, raise_errors: bool = False
+) -> list[tuple[date, Decimal]]:
+    """The daily closes of ``symbol`` from ``start`` to ``end`` (today), oldest first, not
+    adjusted for dividends.
+
+    Without ``raise_errors`` yfinance answers most failures, being offline too, with no
+    prices.
+    """
     try:
         history = yf.Ticker(symbol).history(
-            start=on - LOOKBACK, end=on + timedelta(days=1), auto_adjust=False
+            start=start,
+            end=None if end is None else end + timedelta(days=1),
+            auto_adjust=False,
+            raise_errors=raise_errors,
         )
-        closes = [
-            close
-            for day, close in zip(history.index, history["Close"], strict=True)
-            if day.date() <= on
+        return [
+            (day.date(), close)
+            for day, raw in zip(history.index, history["Close"], strict=True)
+            if (close := to_decimal(raw)) is not None and (end is None or day.date() <= end)
         ]
     except (KeyError, TypeError, ValueError, YFPricesMissingError, YFTzMissingError):
-        return None  # no price for that symbol or those days
+        return []  # no price for that symbol or those days
     except Exception as exc:
         raise MarketDataUnavailable(f"Yahoo Finance history of {symbol} failed: {exc}") from exc
-    return to_decimal(closes[-1]) if closes else None
+
+
+def _last_close(symbol: str, on: date) -> Decimal | None:
+    """The last close of ``symbol`` up to ``on``."""
+    closes = _closes(symbol, on - LOOKBACK, on)
+    return closes[-1][1] if closes else None
 
 
 def _fetch_quote(symbol: str) -> Quote | None:

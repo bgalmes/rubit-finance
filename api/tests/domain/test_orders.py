@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from rubit.domain import Order, OrderSide, OversoldError, replay
+from rubit.domain import Order, OrderSide, OversoldError, position_steps, replay
 
 D = Decimal
 BUY = OrderSide.BUY
@@ -120,3 +120,24 @@ class TestReplay:
             ]
         )
         assert list(positions) == ["B"]
+
+
+class TestPositionSteps:
+    def test_one_step_per_day_as_replay_would_leave_it(self) -> None:
+        orders = [
+            order(3, SELL, "2026-02-01", "15"),
+            order(1, BUY, "2026-01-10", "10", "10"),
+            order(2, BUY, "2026-01-10", "5", "12", fee="1"),
+            order(4, BUY, "2026-03-01", "2", "20"),
+            order(5, SELL, "2026-04-01", "1", "30"),
+        ]
+        steps = position_steps(orders)
+        assert [day for day, _ in steps] == [
+            date(2026, 1, 10),
+            date(2026, 2, 1),
+            date(2026, 3, 1),
+            date(2026, 4, 1),
+        ]
+        assert steps[1][1] is None  # sold out
+        for day, position in steps:
+            assert position == replay([o for o in orders if o.date <= day]).get("A")

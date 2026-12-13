@@ -13,7 +13,12 @@ from starlette.types import Scope
 
 from rubit.api.routers import imports, investments, mortgages
 from rubit.domain import MortgageValidationError
-from rubit.market import MarketDataProvider, MarketDataUnavailable, PriceService
+from rubit.market import (
+    HistoryService,
+    MarketDataProvider,
+    MarketDataUnavailable,
+    PriceService,
+)
 from rubit.market.openfigi import ListingFinder, OpenFigi
 from rubit.market.yahoo import YahooMarketData
 from rubit.persistence import create_db_engine, default_db_path
@@ -85,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.market_data = settings.market_data
         app.state.listing_finder = settings.listing_finder
         app.state.price_service = PriceService(settings.market_data)
+        app.state.history_service = HistoryService(settings.market_data)
         yield
         app.state.engine.dispose()
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui'
+import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { Holding } from '~/types/api'
 
 defineProps<{
@@ -17,6 +17,13 @@ const UButton = resolveComponent('UButton')
 const numeric = (value: string | null) => (value === null ? -Infinity : Number(value))
 
 const sorting = ref([{ id: 'value', desc: true }])
+
+const detailsPath = (holding: Holding) => `/investments/assets/${encodeURIComponent(holding.symbol)}`
+
+// UTable ignores clicks on the row's buttons and links.
+function openDetails(_event: Event, row: TableRow<Holding>) {
+  return navigateTo(detailsPath(row.original))
+}
 
 function sortableHeader(label: string, align: 'left' | 'right' = 'right'): TableColumn<Holding>['header'] {
   return ({ column }) => {
@@ -116,12 +123,15 @@ const signClass = (value: string | null) =>
     :empty="t('investments.empty')"
     :ui="{ th: 'px-2', td: 'px-2' }"
     class="rounded-md border border-default"
+    @select="openDetails"
   >
     <template #asset-cell="{ row }">
       <!-- Long fund names wrap, so that the figures stay in view. -->
       <div class="min-w-36 max-w-60 whitespace-normal">
         <div class="font-medium" data-cell="name">
-          {{ row.original.name }}
+          <NuxtLink :to="detailsPath(row.original)" class="hover:underline">
+            {{ row.original.name }}
+          </NuxtLink>
         </div>
         <div class="text-xs text-muted" data-cell="symbol">
           {{ row.original.symbol }}<template v-if="row.original.exchange"> · {{ row.original.exchange }}</template>

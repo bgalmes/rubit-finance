@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from rubit.domain import (
     AmortizationType,
     AssetType,
+    HistoryRange,
     OrderSide,
     PaymentFrequency,
     TradeWarningKind,
@@ -251,6 +252,54 @@ class PortfolioOut(BaseModel):
     as_of: dt.datetime | None
     """When the oldest price shown was fetched."""
     holdings: list[HoldingOut]
+
+
+# Asset details
+
+
+class ValuePointOut(BaseModel):
+    date: dt.date
+    value_eur: Decimal
+    invested_eur: Decimal
+
+
+class ValueHistoryOut(BaseModel):
+    range: HistoryRange
+    weekly: bool
+    """One point per week, as the range is over two years; otherwise one per day."""
+    points: list[ValuePointOut]
+    """Empty when no price is known."""
+
+
+class ProjectionReason(StrEnum):
+    """Why an asset has no projection."""
+
+    UNLISTED = "unlisted"
+    NOT_HELD = "not_held"
+    SHORT_HISTORY = "short_history"
+
+
+class ProjectionPointOut(BaseModel):
+    date: dt.date
+    p10: Decimal
+    p50: Decimal
+    p90: Decimal
+    contributed: Decimal
+    """Today's value plus the contributions up to ``date``, without any growth."""
+
+
+class ProjectionOut(BaseModel):
+    reason: ProjectionReason | None
+    """Set, with no points, when there is no projection."""
+    measured_return_pct: Decimal | None
+    """Median annual growth of the price in its history, in EUR."""
+    annual_return_pct: Decimal | None
+    """The one the scenarios use: the measured one, capped."""
+    capped: bool
+    volatility_pct: Decimal | None
+    history_from: dt.date | None
+    """The first day of the history the figures come from."""
+    points: list[ProjectionPointOut]
 
 
 # Broker import

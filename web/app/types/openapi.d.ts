@@ -21,6 +21,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investments/assets/{symbol}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Value History
+         * @description What the shares held of an asset were worth, and had cost, day by day.
+         */
+        get: operations["get_value_history_api_investments_assets__symbol__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investments/assets/{symbol}/projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Projection
+         * @description Scenarios for the value of an asset held, from how its price moved.
+         */
+        get: operations["get_projection_api_investments_assets__symbol__projection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investments/assets/{symbol}/symbol": {
         parameters: {
             query?: never;
@@ -350,6 +390,12 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HistoryRange
+         * @description The period of the value chart, ending today.
+         * @enum {string}
+         */
+        HistoryRange: "1m" | "6m" | "1y" | "ytd" | "max";
         /** HoldingOut */
         HoldingOut: {
             /** Avg Price */
@@ -730,6 +776,44 @@ export interface components {
             /** Total Eur */
             total_eur: string;
         };
+        /** ProjectionOut */
+        ProjectionOut: {
+            /** Annual Return Pct */
+            annual_return_pct: string | null;
+            /** Capped */
+            capped: boolean;
+            /** History From */
+            history_from: string | null;
+            /** Measured Return Pct */
+            measured_return_pct: string | null;
+            /** Points */
+            points: components["schemas"]["ProjectionPointOut"][];
+            reason: components["schemas"]["ProjectionReason"] | null;
+            /** Volatility Pct */
+            volatility_pct: string | null;
+        };
+        /** ProjectionPointOut */
+        ProjectionPointOut: {
+            /** Contributed */
+            contributed: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** P10 */
+            p10: string;
+            /** P50 */
+            p50: string;
+            /** P90 */
+            p90: string;
+        };
+        /**
+         * ProjectionReason
+         * @description Why an asset has no projection.
+         * @enum {string}
+         */
+        ProjectionReason: "unlisted" | "not_held" | "short_history";
         /** PurchaseMortgageIn */
         PurchaseMortgageIn: {
             /** @default monthly */
@@ -789,6 +873,26 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValueHistoryOut */
+        ValueHistoryOut: {
+            /** Points */
+            points: components["schemas"]["ValuePointOut"][];
+            range: components["schemas"]["HistoryRange"];
+            /** Weekly */
+            weekly: boolean;
+        };
+        /** ValuePointOut */
+        ValuePointOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Invested Eur */
+            invested_eur: string;
+            /** Value Eur */
+            value_eur: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -814,6 +918,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+        };
+    };
+    get_value_history_api_investments_assets__symbol__history_get: {
+        parameters: {
+            query?: {
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_projection_api_investments_assets__symbol__projection_get: {
+        parameters: {
+            query?: {
+                years?: number;
+                /** @description Added each month, EUR */
+                monthly?: number | string;
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

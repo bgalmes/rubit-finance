@@ -18,6 +18,8 @@ class FakeMarketData:
         self.quote_calls: list[list[str]] = []
         self.fx_rates: dict[tuple[str, date], Decimal] = {}
         self.closes: dict[tuple[str, date], Decimal] = {}
+        self.histories: dict[str, list[tuple[date, Decimal]]] = {}
+        self.history_calls: list[tuple[str, date]] = []
         self.isins: dict[str, list[str]] = {}
         """What a search by ISIN returns."""
         self.broken: set[str] = set()
@@ -61,6 +63,12 @@ class FakeMarketData:
         if self.broken.intersection(symbols):
             raise MarketDataUnavailable("broken")
         return {symbol: self.prices[symbol] for symbol in symbols if symbol in self.prices}
+
+    def history(self, symbol: str, start: date) -> list[tuple[date, Decimal]]:
+        if self.down:
+            raise MarketDataUnavailable("down")
+        self.history_calls.append((symbol, start))
+        return [(day, price) for day, price in self.histories.get(symbol, []) if day >= start]
 
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
         if self.down:

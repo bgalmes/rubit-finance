@@ -1,5 +1,6 @@
 import datetime as dt
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
@@ -15,26 +16,42 @@ from rubit.api.schemas import (
     OrderOut,
     OrderUpdateIn,
     PortfolioOut,
+    ProjectionOut,
+    ProjectionPointOut,
+    ProjectionReason,
     QuoteOut,
+    ValueHistoryOut,
+    ValuePointOut,
 )
 from rubit.domain import (
+    DAILY_LIMIT,
     EUR,
+    HistoryRange,
     Holding,
     HoldingValuation,
     Order,
     OrderSide,
     OversoldError,
+    PortfolioValuation,
     Position,
     Quote,
+    eur_closes,
     fx_symbol,
     major_currency,
     normalize_quote,
     order_value_eur,
+    position_steps,
+    project,
+    range_start,
     replay,
+    return_stats,
+    shift_months,
+    value_history,
     value_portfolio,
+    weekly,
 )
 from rubit.domain.portfolio import round_cents
-from rubit.market import MarketDataProvider, PricedQuote, PriceService
+from rubit.market import HistoryService, MarketDataProvider, PricedQuote, PriceService
 from rubit.persistence import (
     AssetRecord,
     AssetRepository,
@@ -47,6 +64,10 @@ router = APIRouter(prefix="/api/investments", tags=["investments"])
 
 AVG_PRICE_STEP = Decimal("0.000001")
 PRICE_STEP = Decimal("0.00000001")
+# The history the projection's return and volatility come from.
+STATS_YEARS = 10
+# Fetched before the first day needed, so that a weekend or holiday has a previous close.
+LOOKBACK = dt.timedelta(days=7)
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -73,6 +94,10 @@ def get_price_service(request: Request) -> PriceService:
     return request.app.state.price_service
 
 
+def get_history_service(request: Request) -> HistoryService:
+    return request.app.state.history_service
+
+
 def get_market_data(request: Request) -> MarketDataProvider:
     return request.app.state.market_data
 
@@ -82,6 +107,7 @@ Orders = Annotated[OrderRepository, Depends(get_orders)]
 Prices = Annotated[PriceRepository, Depends(get_prices)]
 Service = Annotated[PriceService, Depends(get_price_service)]
 MarketData = Annotated[MarketDataProvider, Depends(get_market_data)]
+Histories = Annotated[HistoryService, Depends(get_history_service)]
 
 
 def field_error(field: str, message: str) -> HTTPException:
@@ -158,12 +184,17 @@ def _domain_orders(records: Sequence[OrderRecord], symbols: Mapping[int, str]) -
     return [record.to_domain(symbols[record.asset_id]) for record in records]
 
 
-@router.get("")
-def get_portfolio(assets: Assets, orders: Orders, prices: Prices, service: Service) -> PortfolioOut:
-    by_id = {asset.id: asset for asset in assets.all() if asset.id is not None}
-    records = orders.all()
-    positions = replay(_domain_orders(records, {i: a.symbol for i, a in by_id.items()}))
-    held = [asset for asset in by_id.values() if asset.symbol in positions]
+def _value(
+    held: Sequence[AssetRecord],
+    positions: Mapping[str, Position],
+    records: Sequence[OrderRecord],
+    prices: PriceRepository,
+    service: PriceService,
+) -> tuple[PortfolioValuation, dict[str, PricedQuote]]:
+    """``held`` valued at the latest prices, with the quotes used.
+
+    ``records`` are orders, newest first, among them those of the unlisted assets.
+    """
     listed = [asset for asset in held if not asset.unlisted]
     priced = service.get_quotes(_symbols(listed), prices) if listed else {}
     quotes = {symbol: item.quote for symbol, item in priced.items()}
@@ -174,11 +205,22 @@ def get_portfolio(assets: Assets, orders: Orders, prices: Prices, service: Servi
                 quotes[asset.symbol] = quote
     valuation = value_portfolio(
         [
-            Holding(symbol=p.symbol, shares=p.shares, cost_eur=p.cost_eur)
-            for p in positions.values()
+            Holding(symbol=a.symbol, shares=p.shares, cost_eur=p.cost_eur)
+            for a in held
+            if (p := positions.get(a.symbol)) is not None
         ],
         quotes,
     )
+    return valuation, priced
+
+
+@router.get("")
+def get_portfolio(assets: Assets, orders: Orders, prices: Prices, service: Service) -> PortfolioOut:
+    by_id = {asset.id: asset for asset in assets.all() if asset.id is not None}
+    records = orders.all()
+    positions = replay(_domain_orders(records, {i: a.symbol for i, a in by_id.items()}))
+    held = [asset for asset in by_id.values() if asset.symbol in positions]
+    valuation, priced = _value(held, positions, records, prices, service)
     by_symbol = {asset.symbol: asset for asset in held}
     return PortfolioOut(
         total_eur=valuation.total_eur,
@@ -193,6 +235,156 @@ def get_portfolio(assets: Assets, orders: Orders, prices: Prices, service: Servi
         holdings=[
             _holding_out(by_symbol[row.holding.symbol], positions[row.holding.symbol], row, priced)
             for row in valuation.holdings
+        ],
+    )
+
+
+# Asset details
+
+
+def _asset_or_404(assets: AssetRepository, symbol: str) -> AssetRecord:
+    asset = assets.get_by_symbol(symbol.strip().upper())
+    if asset is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Asset {symbol} not found")
+    return asset
+
+
+def _order_prices(records: Sequence[OrderRecord]) -> list[tuple[dt.date, Decimal]]:
+    """The only prices known of an asset without market data: its orders', in EUR.
+
+    ``records`` are newest first; the latest order of a day gives its price.
+    """
+    by_day = {
+        record.date: record.price / record.fx_rate
+        for record in reversed(records)
+        if record.price > 0
+    }
+    return list(by_day.items())
+
+
+def _market_prices(
+    asset: AssetRecord, first_order: dt.date, today: dt.date, histories: HistoryService
+) -> list[tuple[dt.date, Decimal]]:
+    """The daily closes of ``asset`` in EUR, since its first order or for the years the
+    projection looks at, whichever is longer."""
+    start = min(first_order, shift_months(today, -12 * STATS_YEARS)) - LOOKBACK
+    pair = fx_symbol(asset.currency)
+    closes = histories.get(asset.symbol, start)
+    rates = [] if pair is None else histories.get(pair, start)
+    return eur_closes(closes, rates, asset.currency)
+
+
+@router.get("/assets/{symbol}/history")
+def get_value_history(
+    symbol: str,
+    assets: Assets,
+    orders: Orders,
+    prices: Prices,
+    service: Service,
+    histories: Histories,
+    period: Annotated[HistoryRange, Query(alias="range")] = HistoryRange.MAX,
+) -> ValueHistoryOut:
+    """What the shares held of an asset were worth, and had cost, day by day."""
+    asset = _asset_or_404(assets, symbol)
+    assert asset.id is not None
+    records = orders.all(asset.id)
+    if not records:
+        return ValueHistoryOut(range=period, weekly=False, points=[])
+    domain = _domain_orders(records, {asset.id: asset.symbol})
+    today = dt.date.today()
+    first = min(record.date for record in records)
+    daily = (
+        _order_prices(records) if asset.unlisted else _market_prices(asset, first, today, histories)
+    )
+    start = range_start(period, first, today)
+    points = value_history(position_steps(domain), daily, start, today)
+
+    # Today's point is the live value, the same the portfolio shows.
+    positions = replay(domain)
+    if asset.symbol in positions and points and points[-1].date == today:
+        valuation, _ = _value([asset], positions, records, prices, service)
+        if (value := valuation.holdings[0].value_eur) is not None:
+            points[-1] = replace(points[-1], value_eur=value)
+
+    by_week = today - start > DAILY_LIMIT
+    return ValueHistoryOut(
+        range=period,
+        weekly=by_week,
+        points=[
+            ValuePointOut(date=p.date, value_eur=p.value_eur, invested_eur=p.invested_eur)
+            for p in (weekly(points) if by_week else points)
+        ],
+    )
+
+
+def _no_projection(reason: ProjectionReason) -> ProjectionOut:
+    return ProjectionOut(
+        reason=reason,
+        measured_return_pct=None,
+        annual_return_pct=None,
+        capped=False,
+        volatility_pct=None,
+        history_from=None,
+        points=[],
+    )
+
+
+def _pct(fraction: float) -> Decimal:
+    return round_cents(Decimal(fraction * 100))
+
+
+@router.get("/assets/{symbol}/projection")
+def get_projection(
+    symbol: str,
+    assets: Assets,
+    orders: Orders,
+    prices: Prices,
+    service: Service,
+    histories: Histories,
+    years: Annotated[int, Query(ge=1, le=30)] = 10,
+    monthly: Annotated[
+        Decimal, Query(ge=0, le=1_000_000, decimal_places=2, description="Added each month, EUR")
+    ] = Decimal(0),
+) -> ProjectionOut:
+    """Scenarios for the value of an asset held, from how its price moved."""
+    asset = _asset_or_404(assets, symbol)
+    assert asset.id is not None
+    if asset.unlisted:
+        return _no_projection(ProjectionReason.UNLISTED)
+    records = orders.all(asset.id)
+    positions = replay(_domain_orders(records, {asset.id: asset.symbol}))
+    position = positions.get(asset.symbol)
+    if position is None:
+        return _no_projection(ProjectionReason.NOT_HELD)
+
+    today = dt.date.today()
+    daily = _market_prices(asset, min(record.date for record in records), today, histories)
+    since = shift_months(today, -12 * STATS_YEARS)
+    stats = return_stats([(day, price) for day, price in daily if day >= since])
+    if stats is None:
+        return _no_projection(ProjectionReason.SHORT_HISTORY)
+
+    valuation, _ = _value([asset], positions, records, prices, service)
+    value = valuation.holdings[0].value_eur
+    if value is None:  # no current quote: the last close will do
+        value = position.shares * daily[-1][1]
+    projection = project(value, monthly, years, stats)
+    return ProjectionOut(
+        reason=None,
+        measured_return_pct=_pct(projection.measured_return),
+        annual_return_pct=_pct(projection.annual_return),
+        capped=projection.capped,
+        volatility_pct=_pct(projection.volatility),
+        history_from=stats.since,
+        points=[
+            ProjectionPointOut(
+                date=shift_months(today, point.month),
+                p10=point.p10,
+                p50=point.p50,
+                p90=point.p90,
+                contributed=point.contributed,
+            )
+            for point in projection.points
         ],
     )
 

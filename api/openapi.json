@@ -286,6 +286,18 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HistoryRange": {
+        "description": "The period of the value chart, ending today.",
+        "enum": [
+          "1m",
+          "6m",
+          "1y",
+          "ytd",
+          "max"
+        ],
+        "title": "HistoryRange",
+        "type": "string"
+      },
       "HoldingOut": {
         "properties": {
           "avg_price": {
@@ -1629,6 +1641,138 @@
         "title": "PortfolioOut",
         "type": "object"
       },
+      "ProjectionOut": {
+        "properties": {
+          "annual_return_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Return Pct"
+          },
+          "capped": {
+            "title": "Capped",
+            "type": "boolean"
+          },
+          "history_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History From"
+          },
+          "measured_return_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Return Pct"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectionPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volatility_pct": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility Pct"
+          }
+        },
+        "required": [
+          "reason",
+          "measured_return_pct",
+          "annual_return_pct",
+          "capped",
+          "volatility_pct",
+          "history_from",
+          "points"
+        ],
+        "title": "ProjectionOut",
+        "type": "object"
+      },
+      "ProjectionPointOut": {
+        "properties": {
+          "contributed": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Contributed",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "p10": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "P10",
+            "type": "string"
+          },
+          "p50": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "P50",
+            "type": "string"
+          },
+          "p90": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "P90",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "p10",
+          "p50",
+          "p90",
+          "contributed"
+        ],
+        "title": "ProjectionPointOut",
+        "type": "object"
+      },
+      "ProjectionReason": {
+        "description": "Why an asset has no projection.",
+        "enum": [
+          "unlisted",
+          "not_held",
+          "short_history"
+        ],
+        "title": "ProjectionReason",
+        "type": "string"
+      },
       "PurchaseMortgageIn": {
         "additionalProperties": false,
         "properties": {
@@ -1814,6 +1958,57 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "ValueHistoryOut": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ValuePointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "range": {
+            "$ref": "#/components/schemas/HistoryRange"
+          },
+          "weekly": {
+            "title": "Weekly",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "range",
+          "weekly",
+          "points"
+        ],
+        "title": "ValueHistoryOut",
+        "type": "object"
+      },
+      "ValuePointOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "invested_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Invested Eur",
+            "type": "string"
+          },
+          "value_eur": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value Eur",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "value_eur",
+          "invested_eur"
+        ],
+        "title": "ValuePointOut",
+        "type": "object"
       }
     }
   },
@@ -1839,6 +2034,135 @@
           }
         },
         "summary": "Get Portfolio",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/assets/{symbol}/history": {
+      "get": {
+        "description": "What the shares held of an asset were worth, and had cost, day by day.",
+        "operationId": "get_value_history_api_investments_assets__symbol__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/HistoryRange",
+              "default": "max"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Value History",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/assets/{symbol}/projection": {
+      "get": {
+        "description": "Scenarios for the value of an asset held, from how its price moved.",
+        "operationId": "get_projection_api_investments_assets__symbol__projection_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "years",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 30,
+              "minimum": 1,
+              "title": "Years",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Added each month, EUR",
+            "in": "query",
+            "name": "monthly",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                  "type": "string"
+                }
+              ],
+              "default": "0",
+              "description": "Added each month, EUR",
+              "title": "Monthly"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Projection",
         "tags": [
           "investments"
         ]

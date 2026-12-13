@@ -8,8 +8,9 @@ scope. Modules:
   loans side by side.
 - **Investments**: record the buy and sell orders of the stocks, ETFs, funds and
   crypto you trade, and see what each position is worth in euros today, what it
-  cost and its unrealized gain. Orders can be imported from Trade Republic's CSV
-  transaction export. Prices come from Yahoo Finance (through `yfinance`), so this
+  cost and its unrealized gain. Each asset has a page with how its value evolved
+  and simulated scenarios of where it could go. Orders can be imported from Trade
+  Republic's CSV transaction export. Prices come from Yahoo Finance (through `yfinance`), so this
   module needs internet access; when Yahoo can't be reached it shows the last known
   prices. An import may also ask OpenFIGI for a product's ticker, sending only its
   ISIN.

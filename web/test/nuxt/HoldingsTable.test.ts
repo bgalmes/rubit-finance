@@ -1,8 +1,11 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import type { VueWrapper } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import HoldingsTable from '~/components/HoldingsTable.vue'
 import { appleHolding, santanderHolding, unpricedHolding } from '../fixtures'
+
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }))
+mockNuxtImport('navigateTo', () => navigate)
 
 const rowsOf = (wrapper: VueWrapper): string[][] =>
   wrapper.findAll('tbody tr').map(tr => tr.findAll('td').map(td => td.text()))
@@ -74,5 +77,25 @@ describe('HoldingsTable', () => {
     expect(wrapper.emitted('sell')).toEqual([[appleHolding]])
     const link = wrapper.find('a[aria-label="Orders of Apple Inc."]')
     expect(link.attributes('href')).toBe('/investments/orders?symbol=AAPL')
+  })
+})
+
+describe('HoldingsTable rows', () => {
+  it('opens the asset details on a row click, but not on the row buttons', async () => {
+    navigate.mockClear()
+    const wrapper = await mountSuspended(HoldingsTable, {
+      props: { holdings: [appleHolding] },
+    })
+    await wrapper.find('tbody tr').findAll('button').find(b => b.text() === 'Sell')!.trigger('click')
+    expect(navigate).not.toHaveBeenCalled()
+    await wrapper.find('tbody tr td:nth-child(2)').trigger('click')
+    expect(navigate).toHaveBeenCalledWith('/investments/assets/AAPL')
+  })
+
+  it('links the asset name to its details, for keyboard users', async () => {
+    const wrapper = await mountSuspended(HoldingsTable, {
+      props: { holdings: [appleHolding] },
+    })
+    expect(wrapper.find('[data-cell="name"] a').attributes('href')).toBe('/investments/assets/AAPL')
   })
 })

@@ -1,5 +1,16 @@
 """Finance maths, free of framework dependencies."""
 
+from rubit.domain.history import (
+    DAILY_LIMIT,
+    DailyPrices,
+    HistoryRange,
+    ValuePoint,
+    eur_closes,
+    range_start,
+    shift_months,
+    value_history,
+    weekly,
+)
 from rubit.domain.mortgage import (
     AmortizationRow,
     AmortizationType,
@@ -23,6 +34,7 @@ from rubit.domain.orders import (
     OversoldError,
     Position,
     order_value_eur,
+    position_steps,
     replay,
 )
 from rubit.domain.portfolio import (
@@ -37,6 +49,13 @@ from rubit.domain.portfolio import (
     normalize_quote,
     value_portfolio,
 )
+from rubit.domain.projection import (
+    Projection,
+    ProjectionPoint,
+    ReturnStats,
+    project,
+    return_stats,
+)
 from rubit.domain.tr_export import (
     TradeExport,
     TradeExportError,
@@ -48,11 +67,14 @@ from rubit.domain.tr_export import (
 )
 
 __all__ = [
+    "DAILY_LIMIT",
     "EUR",
     "AmortizationRow",
     "AmortizationType",
     "AssetType",
+    "DailyPrices",
     "EarlyAmortization",
+    "HistoryRange",
     "Holding",
     "HoldingValuation",
     "MortgageConditions",
@@ -64,15 +86,20 @@ __all__ = [
     "PaymentFrequency",
     "PortfolioValuation",
     "Position",
+    "Projection",
+    "ProjectionPoint",
     "PurchaseInfo",
     "Quote",
+    "ReturnStats",
     "TradeExport",
     "TradeExportError",
     "TradeOrder",
     "TradeProduct",
     "TradeWarning",
     "TradeWarningKind",
+    "ValuePoint",
     "amortization_schedule",
+    "eur_closes",
     "fx_symbol",
     "major_currency",
     "normalize_quote",
@@ -80,10 +107,17 @@ __all__ = [
     "parse_trade_export",
     "periodic_payment",
     "periods_to_repay",
+    "position_steps",
     "present_value",
+    "project",
+    "range_start",
     "replay",
+    "return_stats",
+    "shift_months",
     "stub_days",
     "stub_interest",
     "summarize",
+    "value_history",
     "value_portfolio",
+    "weekly",
 ]

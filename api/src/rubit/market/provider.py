@@ -44,6 +44,15 @@ class MarketDataProvider(Protocol):
         """
         ...
 
+    def history(self, symbol: str, start: date) -> list[tuple[date, Decimal]]:
+        """The daily closes of ``symbol`` from ``start`` to today, oldest first, as quoted
+        (split-adjusted, not dividend-adjusted).
+
+        Empty when there are none. Raises ``MarketDataUnavailable`` when the source can't be
+        reached.
+        """
+        ...
+
     def fx_rate(self, currency: str, on: date) -> Decimal | None:
         """Units of ``currency`` per 1 EUR at the close of ``on`` (or the last day before).
 

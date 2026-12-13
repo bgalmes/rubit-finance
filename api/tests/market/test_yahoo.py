@@ -3,11 +3,13 @@
 # pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
 from datetime import date
 from decimal import Decimal
+from inspect import signature
 from typing import Any
 
 import pandas as pd
 import pytest
 from yfinance.exceptions import YFPricesMissingError
+from yfinance.scrapers.history import PriceHistory
 
 from rubit.domain import AssetType, Quote
 from rubit.market import MarketDataUnavailable, yahoo
@@ -110,7 +112,13 @@ class FakeTicker:
         self.symbol = symbol
         self.fast_info = FakeFastInfo(symbol)
 
-    def history(self, start: date, end: date, auto_adjust: bool) -> pd.DataFrame:
+    def history(
+        self, start: date, end: date | None, auto_adjust: bool, raise_errors: bool
+    ) -> pd.DataFrame:
+        if self.symbol == "HIDDEN":  # yfinance hides the failure unless told not to
+            if raise_errors:
+                raise ConnectionError("offline")
+            return pd.DataFrame()
         if self.symbol == "EURJPY=X":
             raise ConnectionError("offline")
         if self.symbol == "EURCHF=X":
@@ -118,7 +126,7 @@ class FakeTicker:
         closes = {
             pd.Timestamp(day, tz="Europe/London"): close
             for day, close in FX_CLOSES.get(self.symbol, {}).items()
-            if start <= date.fromisoformat(day) < end
+            if start <= date.fromisoformat(day) and (end is None or date.fromisoformat(day) < end)
         }
         if not closes:
             return pd.DataFrame()
@@ -179,3 +187,30 @@ class TestFxRate:
 def test_close_uses_the_last_day_up_to_the_date() -> None:
     assert YahooMarketData().close("EURUSD=X", date(2026, 3, 8)) == Decimal("1.08")
     assert YahooMarketData().close("EURUSD=X", date(2020, 1, 1)) is None
+
+
+def test_history() -> None:
+    assert YahooMarketData().history("EURUSD=X", date(2026, 3, 6)) == [
+        (date(2026, 3, 6), Decimal("1.08")),
+        (date(2026, 3, 9), Decimal("1.09")),
+    ]
+
+
+def test_history_without_prices() -> None:
+    assert YahooMarketData().history("EURCHF=X", date(2026, 3, 6)) == []
+    assert YahooMarketData().history("UNKNOWN", date(2026, 3, 6)) == []
+
+
+def test_history_unavailable() -> None:
+    with pytest.raises(MarketDataUnavailable):
+        YahooMarketData().history("EURJPY=X", date(2026, 3, 6))
+
+
+def test_history_asks_yfinance_for_its_errors() -> None:
+    with pytest.raises(MarketDataUnavailable):
+        YahooMarketData().history("HIDDEN", date(2026, 3, 6))
+
+
+def test_yfinance_still_takes_raise_errors() -> None:
+    # Deprecated: without it, an outage would read as an asset with no history.
+    assert "raise_errors" in signature(PriceHistory.history).parameters

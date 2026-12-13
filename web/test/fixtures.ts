@@ -1,4 +1,12 @@
-import type { Holding, ImportPreview, ImportProduct, Mortgage, Order } from '../app/types/api'
+import type {
+  Holding,
+  ImportPreview,
+  ImportProduct,
+  Mortgage,
+  Order,
+  Projection,
+  ValueHistory,
+} from '../app/types/api'
 
 export const purchaseMortgage: Mortgage = {
   id: 1,
@@ -194,4 +202,39 @@ export const importPreview: ImportPreview = {
   warnings: [{ kind: 'bonds', products: ['Bond 2030'] }],
   cash_rows: 4,
   manual_orders: { 'SAP.DE': 1 },
+}
+
+export const appleValueHistory: ValueHistory = {
+  range: 'max',
+  weekly: false,
+  points: [
+    { date: '2026-01-10', value_eur: '320.00', invested_eur: '321.00' },
+    { date: '2026-01-11', value_eur: '500.00', invested_eur: '321.00' },
+  ],
+}
+
+export const appleProjection: Projection = {
+  reason: null,
+  measured_return_pct: '40.00',
+  annual_return_pct: '15.00',
+  capped: true,
+  volatility_pct: '30.00',
+  history_from: '2020-01-02',
+  points: Array.from({ length: 13 }, (_, month) => ({
+    date: month < 12 ? `2026-${String(month + 1).padStart(2, '0')}-01` : '2027-01-01',
+    p10: '400.00',
+    p50: month === 12 ? '575.00' : '500.00',
+    p90: month === 12 ? '650.00' : '500.00',
+    contributed: '500.00',
+  })),
+}
+
+export const noProjection: Projection = {
+  reason: 'unlisted',
+  measured_return_pct: null,
+  annual_return_pct: null,
+  capped: false,
+  volatility_pct: null,
+  history_from: null,
+  points: [],
 }
